@@ -1,0 +1,105 @@
+
+name: Leapmotor login test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  login-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Leapmotor API client
+        run: |
+          python -m pip install --upgrade pip
+          pip install "git+https://github.com/markoceri/leapmotor-api.git@22593b496a99fea5b7d759611935fea63f75edd8"
+
+      - name: Test Leapmotor login
+        env:
+          LEAPMOTOR_USERNAME: ${{ secrets.LEAPMOTOR_USERNAME }}
+          LEAPMOTOR_PASSWORD: ${{ secrets.LEAPMOTOR_PASSWORD }}
+          LEAPMOTOR_APP_CERT: ${{ secrets.LEAPMOTOR_APP_CERT }}
+          LEAPMOTOR_APP_KEY: ${{ secrets.LEAPMOTOR_APP_KEY }}
+        run: |
+          set -euo pipefail
+
+          CERT_FILE="$RUNNER_TEMP/leapmotor-app.crt"
+          KEY_FILE="$RUNNER_TEMP/leapmotor-app.key"
+
+          trap 'rm -f "$CERT_FILE" "$KEY_FILE"' EXIT
+
+          printf '%s' "$LEAPMOTOR_APP_CERT" > "$CERT_FILE"
+          printf '%s' "$LEAPMOTOR_APP_KEY" > "$KEY_FILE"
+          chmod 600 "$CERT_FILE" "$KEY_FILE"
+
+          python - <<'PY'
+          import os
+          import ssl
+          import sys
+
+          from requests.adapters import HTTPAdapter
+          from leapmotor_api import LeapmotorApiClient
+
+          class PinnedCAAdapter(HTTPAdapter):
+              def __init__(self, ssl_context):
+                  self.ssl_context = ssl_context
+                  super().__init__()
+
+              def init_poolmanager(self, connections, maxsize, block=False, **kwargs):
+                  kwargs["ssl_context"] = self.ssl_context
+                  return super().init_poolmanager(
+                      connections, maxsize, block, **kwargs
+                  )
+
+          context = ssl.create_default_context(
+              cafile="certs/leapmotor-appsubca-public.pem"
+          )
+          context.check_hostname = True
+          context.verify_mode = ssl.CERT_REQUIRED
+          context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+          context.verify_flags &= ~ssl.VERIFY_X509_STRICT
+
+          client = LeapmotorApiClient(
+              username=os.environ["LEAPMOTOR_USERNAME"],
+              password=os.environ["LEAPMOTOR_PASSWORD"],
+              app_cert_path=os.environ["RUNNER_TEMP"] + "/leapmotor-app.crt",
+              app_key_path=os.environ["RUNNER_TEMP"] + "/leapmotor-app.key",
+              verify_ssl=True,
+          )
+
+          client.session.mount(
+              "https://",
+              PinnedCAAdapter(context)
+          )
+
+          try:
+              print("Attempting Leapmotor login...")
+              client.login()
+              print("LOGIN_SUCCESS")
+
+              print("Fetching vehicle list...")
+              vehicles = client.get_vehicle_list()
+
+              print("VEHICLE_COUNT:", len(vehicles))
+
+              for vehicle in vehicles:
+                  print("CAR_TYPE:", vehicle.car_type)
+                  print("IS_SHARED:", vehicle.is_shared)
+
+              print("LOGIN_TEST_SUCCESS")
+
+          except Exception as exc:
+              print("LOGIN_TEST_FAILED:", type(exc).__name__)
+              sys.exit(1)
+
+          finally:
+              client.close()
+          PY
