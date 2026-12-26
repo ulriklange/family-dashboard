@@ -81,11 +81,21 @@ export default function GoogleCalendarCard() {
             }
           );
 
-          if (!response.ok) {
-            throw new Error(
-              `Kan ikke hente kalenderen "${calendar.name}". Kontrollér adgang og deling.`
-            );
-          }
+if (!response.ok) {
+  const errorBody = await response.text();
+  let detail = errorBody;
+
+  try {
+    const parsed = JSON.parse(errorBody);
+    detail = parsed.error?.message ?? errorBody;
+  } catch {
+    // Behold den oprindelige fejltekst
+  }
+
+  throw new Error(
+    `${calendar.name}: Google API ${response.status} – ${detail}`
+  );
+}
 
           const data = await response.json();
 
