@@ -96,8 +96,28 @@ jobs:
 
               print("Fetching vehicle status...")
               status = client.get_vehicle_status(vehicles[0])
-              
+                            
               print("STATUS_TYPE:", type(status).__name__)
+              
+              fields = [
+                  "soc",
+                  "expectedMileage",
+                  "totalMileage",
+                  "chargeState",
+                  "chargeRemainTime",
+                  "batteryVoltage",
+                  "batteryCurrent",
+                  "leftFrontTirePressure",
+                  "rightFrontTirePressure",
+                  "leftRearTirePressure",
+                  "rightRearTirePressure",
+                  "collectTime",
+              ]
+              
+              for field in fields:
+                  value = getattr(status, field, None)
+                  print(f"{field}: {value}")
+              
               print("VEHICLE_STATUS_FETCH_SUCCESS")
               
               print("LOGIN_TEST_SUCCESS")
