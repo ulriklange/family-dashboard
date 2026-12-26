@@ -194,6 +194,40 @@ export default function GoogleCalendarCard() {
   }
 
   const visibleEvents = events.filter(isUpcoming);
+  function getEventDate(event: Event) {
+  const value = event.start?.dateTime ?? event.start?.date;
+  if (!value) return null;
+
+  return event.start?.dateTime
+    ? new Date(value)
+    : new Date(`${value}T00:00:00`);
+}
+
+const groupedEvents = visibleEvents.reduce<Record<string, Event[]>>(
+  (groups, event) => {
+    const date = getEventDate(event);
+    if (!date) return groups;
+
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    (groups[key] ??= []).push(event);
+    return groups;
+  },
+  {}
+);
+
+function isoWeek(date: Date) {
+  const value = new Date(Date.UTC(
+    date.getFullYear(), date.getMonth(), date.getDate()
+  ));
+
+  value.setUTCDate(value.getUTCDate() + 4 - (value.getUTCDay() || 7));
+
+  const yearStart = new Date(Date.UTC(value.getUTCFullYear(), 0, 1));
+
+  return Math.ceil(
+    (((value.getTime() - yearStart.getTime()) / 86400000) + 1) / 7
+  );
+}
 
   function formatDate(event: Event) {
     const value = event.start?.dateTime ?? event.start?.date;
@@ -250,12 +284,41 @@ export default function GoogleCalendarCard() {
   </button>
 </div>
 
-      {visibleEvents.map((event) => (
+{Object.entries(groupedEvents).map(([dayKey, dayEvents]) => {
+  const day = getEventDate(dayEvents[0]);
+  if (!day) return null;
+
+  const today = day.toDateString() === now.toDateString();
+
+  return (
+    <section
+      className={`calendar-day ${today ? 'calendar-day-today' : ''}`}
+      key={dayKey}
+    >
+      <div className="calendar-day-heading">
+        <strong>
+          {day.toLocaleDateString('da-DK', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+          })}
+        </strong>
+        <span>UGE {isoWeek(day)}</span>
+      </div>
+
+      {dayEvents.map((event) => (
         <div
-          className={`event ${isToday(event) ? '' : 'event-future'}`}
+          className={`event ${today ? '' : 'event-future'}`}
           key={`${event.calendarName}-${event.id}`}
         >
-          <b>{formatDate(event)}</b>
+          <b>
+            {event.start?.dateTime
+              ? new Date(event.start.dateTime).toLocaleTimeString(
+                  'da-DK',
+                  { hour: '2-digit', minute: '2-digit' }
+                )
+              : 'Hele dagen'}
+          </b>
           <span>
             {event.htmlLink ? (
               <a href={event.htmlLink} target="_blank" rel="noreferrer">
@@ -264,6 +327,12 @@ export default function GoogleCalendarCard() {
             ) : (
               event.summary || 'Uden titel'
             )}
+          </span>
+        </div>
+      ))}
+    </section>
+  );
+})}
           </span>
         </div>
       ))}
