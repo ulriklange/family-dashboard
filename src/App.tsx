@@ -257,7 +257,7 @@ export default function App() {
 
     // Dagens gøremål
     tasks: (
-      <Card title="Opgaver i dag" icon={<CheckSquare />}>
+      <Card title="Opgaver" icon={<CheckSquare />}>
         <div className="spread">
           <small>
             {completed}/{tasks.length} udført
