@@ -1,10 +1,16 @@
 {
   "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
-  "name": "family-dashboard",
+  "name": "family-dashboard-api",
   "main": "index.js",
   "compatibility_date": "2026-12-26",
   "workers_dev": true,
   "observability": {
     "enabled": true
-  }
+  },
+  "mtls_certificates": [
+    {
+      "binding": "LEAPMOTOR_MTLS",
+      "certificate_id": "dfa24671-20d5-4e07-ac24-68c329af3bf0"
+    }
+  ]
 }
