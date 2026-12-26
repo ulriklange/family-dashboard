@@ -7,6 +7,12 @@
   "observability": {
     "enabled": true
   },
+  "kv_namespaces": [
+    {
+      "binding": "LEAPMOTOR_STATUS",
+      "id": "956218c94e7a499884cbf0bc6c9b5039"
+    }
+  ]  
   "mtls_certificates": [
     {
       "binding": "LEAPMOTOR_MTLS",
