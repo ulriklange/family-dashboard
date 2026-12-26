@@ -99,24 +99,20 @@ jobs:
                             
               print("STATUS_TYPE:", type(status).__name__)
               
-              fields = [
-                  "soc",
-                  "expectedMileage",
-                  "totalMileage",
-                  "chargeState",
-                  "chargeRemainTime",
-                  "batteryVoltage",
-                  "batteryCurrent",
-                  "leftFrontTirePressure",
-                  "rightFrontTirePressure",
-                  "leftRearTirePressure",
-                  "rightRearTirePressure",
-                  "collectTime",
-              ]
+              print("BATTERY:")
+              print("SOC:", status.battery.soc)
+              print("RANGE:", status.battery.expected_mileage)
+              print("CHARGE_STATE:", status.battery.charge_state)
+              print("IS_CHARGING:", status.battery.is_charging)
               
-              for field in fields:
-                  value = getattr(status, field, None)
-                  print(f"{field}: {value}")
+              print("DRIVING:")
+              print("ODOMETER:", status.driving.total_mileage)
+              
+              print("TIRES:")
+              print("FRONT_LEFT_BAR:", status.tires.front_left_bar)
+              print("FRONT_RIGHT_BAR:", status.tires.front_right_bar)
+              print("REAR_LEFT_BAR:", status.tires.rear_left_bar)
+              print("REAR_RIGHT_BAR:", status.tires.rear_right_bar)
               
               print("VEHICLE_STATUS_FETCH_SUCCESS")
               
