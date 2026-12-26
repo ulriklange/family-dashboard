@@ -543,3 +543,72 @@ footer {
     transform: rotate(360deg);
   }
 }
+
+/* Kalender – grupperede dage */
+
+.calendar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.calendar-day {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.calendar-day:last-of-type {
+  border-bottom: 0;
+}
+
+.calendar-day-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+  text-transform: capitalize;
+}
+
+.calendar-day-heading strong {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.calendar-day-heading span {
+  font-size: 10px;
+  font-weight: 650;
+  color: var(--muted);
+  background: var(--surface2);
+  padding: 3px 7px;
+  border-radius: 5px;
+}
+
+.calendar-day-today .calendar-day-heading strong {
+  color: var(--accent);
+}
+
+.calendar-day .event {
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.calendar-day .event b {
+  min-width: 39px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-day .event span {
+  min-width: 0;
+}
+
+.calendar-day .event-future {
+  opacity: 0.55;
+}
