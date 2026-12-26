@@ -7,30 +7,37 @@ on:
 jobs:
   inspect:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Inspect TLS connection
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Leapmotor TLS certificate
         run: |
-          set +e
+          python3 - <<'PY'
+          import socket
+          import ssl
 
-          openssl s_client \
-            -connect appgateway.leapmotor-international.de:443 \
-            -servername appgateway.leapmotor-international.de \
-            -showcerts \
-            </dev/null > tls-output.txt 2>&1
+          host = "appgateway.leapmotor-international.de"
+          port = 443
+          ca_file = "certs/leapmotor-appsubca-public.pem"
 
-          echo "===== TLS OUTPUT ====="
-          cat tls-output.txt
+          context = ssl.create_default_context(cafile=ca_file)
+          context.check_hostname = True
+          context.verify_mode = ssl.CERT_REQUIRED
+          context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+          context.verify_flags &= ~ssl.VERIFY_X509_STRICT
 
-          echo "===== CERTIFICATE DETAILS ====="
+          print("Connecting to Leapmotor...")
+          print("Using pinned AppSubCA certificate.")
 
-          awk '
-            /-----BEGIN CERTIFICATE-----/ { found=1 }
-            found { print }
-            /-----END CERTIFICATE-----/ { exit }
-          ' tls-output.txt > server.crt
+          with socket.create_connection((host, port), timeout=20) as sock:
+              with context.wrap_socket(sock, server_hostname=host) as tls:
+                  cert = tls.getpeercert()
 
-          if grep -q "BEGIN CERTIFICATE" server.crt; then
-            openssl x509 -in server.crt -noout -subject -issuer -dates -fingerprint -sha256
-          else
-            echo "No certificate was received."
-          fi
+                  print("TLS verification: SUCCESS")
+                  print("TLS version:", tls.version())
+                  print("Cipher:", tls.cipher()[0])
+                  print("Server subject:", cert.get("subject"))
+                  print("Server issuer:", cert.get("issuer"))
+          PY
