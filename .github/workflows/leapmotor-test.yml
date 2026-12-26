@@ -30,7 +30,7 @@ jobs:
           ' tls-output.txt > server.crt
 
           if grep -q "BEGIN CERTIFICATE" server.crt; then
-            openssl x509 -in server.crt -noout -subject -issuer -dates -text
+            openssl x509 -in server.crt -noout -subject -issuer -dates -fingerprint -sha256
           else
             echo "No certificate was received."
           fi
