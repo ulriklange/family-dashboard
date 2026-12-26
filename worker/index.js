@@ -1,8 +1,8 @@
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://ulriklange.github.io",
-  "Access-Control-Allow-Methods": "GET, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
 function json(data, status = 200) {
@@ -15,6 +15,10 @@ function json(data, status = 200) {
   });
 }
 
+function isNumber(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -23,7 +27,7 @@ export default {
       return new Response(null, { headers: corsHeaders });
     }
 
-    if (url.pathname === "/api/health") {
+    if (url.pathname === "/api/health" && request.method === "GET") {
       return json({
         status: "ok",
         service: "family-dashboard-api",
@@ -31,7 +35,81 @@ export default {
       });
     }
 
-    if (url.pathname === "/api/leapmotor/connection-test") {
+    // Receive vehicle data from GitHub Actions
+    if (url.pathname === "/api/leapmotor/ingest" && request.method === "POST") {
+      const auth = request.headers.get("Authorization");
+      const expected = `Bearer ${env.LEAPMOTOR_INGEST_TOKEN}`;
+
+      if (!env.LEAPMOTOR_INGEST_TOKEN || auth !== expected) {
+        return json({ error: "Unauthorized" }, 401);
+      }
+
+      try {
+        const body = await request.json();
+
+        const fields = [
+          body.soc,
+          body.range,
+          body.chargeState,
+          body.odometer,
+          body.frontLeftBar,
+          body.frontRightBar,
+          body.rearLeftBar,
+          body.rearRightBar,
+        ];
+
+        if (
+          !fields.every(isNumber) ||
+          typeof body.isCharging !== "boolean"
+        ) {
+          return json({ error: "Invalid vehicle data" }, 400);
+        }
+
+        const status = {
+          updatedAt: new Date().toISOString(),
+          soc: body.soc,
+          range: body.range,
+          chargeState: body.chargeState,
+          isCharging: body.isCharging,
+          odometer: body.odometer,
+          tires: {
+            frontLeftBar: body.frontLeftBar,
+            frontRightBar: body.frontRightBar,
+            rearLeftBar: body.rearLeftBar,
+            rearRightBar: body.rearRightBar,
+          },
+        };
+
+        await env.LEAPMOTOR_STATUS.put(
+          "latest",
+          JSON.stringify(status)
+        );
+
+        return json({ status: "ok", message: "Vehicle data saved" });
+      } catch {
+        return json({ error: "Invalid request" }, 400);
+      }
+    }
+
+    // Return latest vehicle data to the dashboard
+    if (url.pathname === "/api/leapmotor/status" && request.method === "GET") {
+      const stored = await env.LEAPMOTOR_STATUS.get("latest");
+
+      if (!stored) {
+        return json({ status: "waiting", message: "No vehicle data yet" }, 404);
+      }
+
+      return new Response(stored, {
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+          ...corsHeaders,
+        },
+      });
+    }
+
+    // Existing mTLS connection test
+    if (url.pathname === "/api/leapmotor/connection-test" && request.method === "GET") {
       try {
         const response = await env.LEAPMOTOR_MTLS.fetch(
           "https://appgateway.leapmotor-international.de/",
