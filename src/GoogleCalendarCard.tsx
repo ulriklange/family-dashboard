@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 
@@ -5,6 +6,7 @@ type Event = {
   id: string;
   summary?: string;
   start?: { dateTime?: string; date?: string };
+  end?: { dateTime?: string; date?: string };
   htmlLink?: string;
   calendarName: string;
 };
@@ -25,8 +27,18 @@ export default function GoogleCalendarCard() {
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [now, setNow] = useState(new Date());
 
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+
+  // Opdater tidspunktet hvert minut.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(new Date());
+    }, 60_000);
+
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const src = 'https://accounts.google.com/gsi/client';
@@ -58,18 +70,24 @@ export default function GoogleCalendarCard() {
     setError('');
 
     try {
-      const now = new Date();
-      const until = new Date();
-      until.setDate(until.getDate() + 14);
+      const today = new Date();
+      const from = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate()
+      );
+
+      const until = new Date(from);
+      until.setDate(until.getDate() + 7);
 
       const results = await Promise.all(
         calendars.map(async (calendar) => {
           const params = new URLSearchParams({
-            timeMin: now.toISOString(),
+            timeMin: from.toISOString(),
             timeMax: until.toISOString(),
             singleEvents: 'true',
             orderBy: 'startTime',
-            maxResults: '30',
+            maxResults: '50',
           });
 
           const response = await fetch(
@@ -81,21 +99,21 @@ export default function GoogleCalendarCard() {
             }
           );
 
-if (!response.ok) {
-  const errorBody = await response.text();
-  let detail = errorBody;
+          if (!response.ok) {
+            const errorBody = await response.text();
+            let detail = errorBody;
 
-  try {
-    const parsed = JSON.parse(errorBody);
-    detail = parsed.error?.message ?? errorBody;
-  } catch {
-    // Behold den oprindelige fejltekst
-  }
+            try {
+              const parsed = JSON.parse(errorBody);
+              detail = parsed.error?.message ?? errorBody;
+            } catch {
+              // Behold den oprindelige fejltekst.
+            }
 
-  throw new Error(
-    `${calendar.name}: Google API ${response.status} – ${detail}`
-  );
-}
+            throw new Error(
+              `${calendar.name}: Google API ${response.status} – ${detail}`
+            );
+          }
 
           const data = await response.json();
 
@@ -153,6 +171,31 @@ if (!response.ok) {
     client.requestAccessToken();
   }
 
+  // Filtrér aftaler, som er afsluttet.
+  function isUpcoming(event: Event) {
+    const start = event.start?.dateTime
+      ? new Date(event.start.dateTime)
+      : event.start?.date
+        ? new Date(`${event.start.date}T00:00:00`)
+        : null;
+
+    if (!start) return false;
+
+    const end = event.end?.dateTime
+      ? new Date(event.end.dateTime)
+      : event.end?.date
+        ? new Date(`${event.end.date}T00:00:00`)
+        : start;
+
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const limit = new Date(today);
+    limit.setDate(limit.getDate() + 7);
+
+    return end > now && start < limit;
+  }
+
+  const visibleEvents = events.filter(isUpcoming);
+
   function formatDate(event: Event) {
     const value = event.start?.dateTime ?? event.start?.date;
 
@@ -162,19 +205,31 @@ if (!response.ok) {
       ? new Date(value)
       : new Date(`${value}T00:00:00`);
 
-    return event.start?.dateTime
-      ? date.toLocaleString('da-DK', {
-          weekday: 'short',
-          day: 'numeric',
-          month: 'short',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : date.toLocaleDateString('da-DK', {
-          weekday: 'short',
-          day: 'numeric',
-          month: 'short',
-        });
+    const day = date.toLocaleDateString('da-DK', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'numeric',
+    });
+
+    if (!event.start?.dateTime) return day;
+
+    const time = date.toLocaleTimeString('da-DK', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    return `${day} · ${time}`;
+  }
+
+  function isToday(event: Event) {
+    const value = event.start?.dateTime ?? event.start?.date;
+    if (!value) return false;
+
+    const date = new Date(
+      event.start?.dateTime ? value : `${value}T00:00:00`
+    );
+
+    return date.toDateString() === now.toDateString();
   }
 
   return (
@@ -184,8 +239,11 @@ if (!response.ok) {
         Kalender
       </h3>
 
-      {events.map((event) => (
-        <div className="event" key={`${event.calendarName}-${event.id}`}>
+      {visibleEvents.map((event) => (
+        <div
+          className={`event ${isToday(event) ? '' : 'event-future'}`}
+          key={`${event.calendarName}-${event.id}`}
+        >
           <b>{formatDate(event)}</b>
           <span>
             {event.htmlLink ? (
@@ -195,15 +253,12 @@ if (!response.ok) {
             ) : (
               event.summary || 'Uden titel'
             )}
-            <small style={{ display: 'block', opacity: 0.7 }}>
-              {event.calendarName}
-            </small>
           </span>
         </div>
       ))}
 
-      {!events.length && !loading && (
-        <p>Log ind for at hente familiens aftaler.</p>
+      {!visibleEvents.length && !loading && (
+        <p>Ingen kommende aftaler.</p>
       )}
 
       {loading && <p>Henter kalender…</p>}
@@ -222,9 +277,9 @@ if (!response.ok) {
             : 'Log ind med Google'}
       </button>
 
-      {events.length > 0 && (
+      {visibleEvents.length > 0 && (
         <small style={{ display: 'block', marginTop: 10 }}>
-          Næste 14 dage · {events.length} aftaler
+          I dag + 6 dage · {visibleEvents.length} aftaler
         </small>
       )}
     </article>
