@@ -1,6 +1,5 @@
-
 import { useEffect, useState } from 'react';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, RefreshCw } from 'lucide-react';
 
 type Event = {
   id: string;
@@ -234,10 +233,22 @@ export default function GoogleCalendarCard() {
 
   return (
     <article className="card">
-      <h3>
-        <CalendarDays />
-        Kalender
-      </h3>
+<div className="calendar-heading">
+  <h3>
+    <CalendarDays />
+    Kalender
+  </h3>
+
+  <button
+    className="calendar-refresh"
+    onClick={signIn}
+    disabled={!ready || loading}
+    aria-label="Opdater kalender"
+    title="Opdater kalender"
+  >
+    <RefreshCw size={15} className={loading ? 'spinning' : ''} />
+  </button>
+</div>
 
       {visibleEvents.map((event) => (
         <div
@@ -284,4 +295,43 @@ export default function GoogleCalendarCard() {
       )}
     </article>
   );
+
+  .calendar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.calendar-heading h3 {
+  margin-bottom: 10px;
+}
+
+.calendar-refresh {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-top: -8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.calendar-refresh:hover {
+  background: var(--surface2);
+  color: var(--accent);
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 }
