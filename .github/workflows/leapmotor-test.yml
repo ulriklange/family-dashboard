@@ -1,0 +1,33 @@
+
+name: Leapmotor connectivity test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test Leapmotor server connection
+        run: |
+          python - <<'PY'
+          import urllib.request
+          import urllib.error
+
+          url = "https://appgateway.leapmotor-international.de/"
+
+          try:
+              response = urllib.request.urlopen(url, timeout=20)
+              print("HTTP status:", response.status)
+          except urllib.error.HTTPError as error:
+              print("HTTP status:", error.code)
+              print("Server responded successfully.")
+          except Exception as error:
+              print("Connection failed:", repr(error))
+              raise
+          PY
