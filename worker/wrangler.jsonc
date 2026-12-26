@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
-  "name": "family-dashboard-api",
+  "name": "family-dashboard",
   "main": "index.js",
   "compatibility_date": "2026-12-26",
   "workers_dev": true,
