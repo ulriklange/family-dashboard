@@ -1,0 +1,145 @@
+
+name: Leapmotor vehicle sync
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/30 * * * *"
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Leapmotor API client
+        run: |
+          python -m pip install --upgrade pip
+          pip install "git+https://github.com/markoceri/leapmotor-api.git@22593b496a99fea5b7d759611935fea63f75edd8"
+
+      - name: Fetch and send vehicle data
+        env:
+          LEAPMOTOR_USERNAME: ${{ secrets.LEAPMOTOR_USERNAME }}
+          LEAPMOTOR_PASSWORD: ${{ secrets.LEAPMOTOR_PASSWORD }}
+          LEAPMOTOR_APP_CERT: ${{ secrets.LEAPMOTOR_APP_CERT }}
+          LEAPMOTOR_APP_KEY: ${{ secrets.LEAPMOTOR_APP_KEY }}
+          LEAPMOTOR_INGEST_TOKEN: ${{ secrets.LEAPMOTOR_INGEST_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          CERT_FILE="$RUNNER_TEMP/leapmotor-app.crt"
+          KEY_FILE="$RUNNER_TEMP/leapmotor-app.key"
+
+          trap 'rm -f "$CERT_FILE" "$KEY_FILE"' EXIT
+
+          printf '%s' "$LEAPMOTOR_APP_CERT" > "$CERT_FILE"
+          printf '%s' "$LEAPMOTOR_APP_KEY" > "$KEY_FILE"
+          chmod 600 "$CERT_FILE" "$KEY_FILE"
+
+          python - <<'PY'
+          import os
+          import ssl
+          import sys
+          import requests
+
+          from requests.adapters import HTTPAdapter
+          from leapmotor_api import LeapmotorApiClient
+
+          class PinnedCAAdapter(HTTPAdapter):
+              def __init__(self, ssl_context):
+                  self.ssl_context = ssl_context
+                  super().__init__()
+
+              def init_poolmanager(self, connections, maxsize, block=False, **kwargs):
+                  kwargs["ssl_context"] = self.ssl_context
+                  return super().init_poolmanager(
+                      connections, maxsize, block, **kwargs
+                  )
+
+          client = None
+
+          try:
+              context = ssl.create_default_context(
+                  cafile="certs/leapmotor-appsubca-public.pem"
+              )
+              context.check_hostname = True
+              context.verify_mode = ssl.CERT_REQUIRED
+              context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+              context.verify_flags &= ~ssl.VERIFY_X509_STRICT
+
+              client = LeapmotorApiClient(
+                  username=os.environ["LEAPMOTOR_USERNAME"],
+                  password=os.environ["LEAPMOTOR_PASSWORD"],
+                  app_cert_path=os.environ["RUNNER_TEMP"] + "/leapmotor-app.crt",
+                  app_key_path=os.environ["RUNNER_TEMP"] + "/leapmotor-app.key",
+                  verify_ssl=True,
+              )
+
+              client.session.mount(
+                  "https://",
+                  PinnedCAAdapter(context)
+              )
+
+              print("Logging in to Leapmotor...")
+              client.login()
+
+              vehicles = client.get_vehicle_list()
+
+              if not vehicles:
+                  raise RuntimeError("No vehicles found")
+
+              print("Fetching vehicle status...")
+              status = client.get_vehicle_status(vehicles[0])
+
+              payload = {
+                  "soc": status.battery.soc,
+                  "range": status.battery.expected_mileage,
+                  "chargeState": status.battery.charge_state,
+                  "isCharging": status.battery.is_charging,
+                  "odometer": status.driving.total_mileage,
+                  "frontLeftBar": status.tires.front_left_bar,
+                  "frontRightBar": status.tires.front_right_bar,
+                  "rearLeftBar": status.tires.rear_left_bar,
+                  "rearRightBar": status.tires.rear_right_bar,
+              }
+
+              if not all(
+                  isinstance(v, (int, float)) and not isinstance(v, bool)
+                  for k, v in payload.items() if k != "isCharging"
+              ):
+                  raise RuntimeError("Invalid telemetry received")
+
+              if not isinstance(payload["isCharging"], bool):
+                  raise RuntimeError("Invalid charging state")
+
+              print("Sending vehicle data to Family Dashboard...")
+
+              response = requests.post(
+                  "https://family-dashboard.ulrikh87.workers.dev/api/leapmotor/ingest",
+                  json=payload,
+                  headers={
+                      "Authorization": "Bearer " + os.environ["LEAPMOTOR_INGEST_TOKEN"]
+                  },
+                  timeout=30,
+              )
+
+              response.raise_for_status()
+
+              print("VEHICLE_SYNC_SUCCESS")
+              print("HTTP_STATUS:", response.status_code)
+
+          except Exception as exc:
+              print("VEHICLE_SYNC_FAILED:", type(exc).__name__)
+              sys.exit(1)
+
+          finally:
+              if client:
+                  client.close()
+          PY
