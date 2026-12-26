@@ -130,11 +130,15 @@ jobs:
                   timeout=30,
               )
 
-              response.raise_for_status()
-
-              print("VEHICLE_SYNC_SUCCESS")
               print("HTTP_STATUS:", response.status_code)
-
+              
+              if response.status_code >= 400:
+                  print("SERVER_RESPONSE:", response.text)
+                  raise RuntimeError("Cloudflare rejected vehicle data")
+              
+              print("SERVER_RESPONSE:", response.text)
+              print("VEHICLE_SYNC_SUCCESS")
+          
           except Exception as exc:
               print("VEHICLE_SYNC_FAILED:", type(exc).__name__)
               sys.exit(1)
