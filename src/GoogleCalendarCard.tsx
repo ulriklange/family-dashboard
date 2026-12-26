@@ -77,7 +77,7 @@ export default function GoogleCalendarCard() {
       );
 
       const until = new Date(from);
-      until.setDate(until.getDate() + 7);
+      until.setDate(until.getDate() + 4);
 
       const results = await Promise.all(
         calendars.map(async (calendar) => {
@@ -188,7 +188,7 @@ export default function GoogleCalendarCard() {
 
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const limit = new Date(today);
-    limit.setDate(limit.getDate() + 7);
+    limit.setDate(limit.getDate() + 4);
 
     return end > now && start < limit;
   }
