@@ -152,6 +152,14 @@ const initialTasks = [
 // =====================================================
 // 4. HOVEDKOMPONENT
 // =====================================================
+function loadLocal<T>(key: string, fallback: T): T {
+  try {
+    const saved = localStorage.getItem(key);
+    return saved ? (JSON.parse(saved) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 export default function App() {
 
@@ -159,15 +167,26 @@ export default function App() {
   // 4.1 Tilstand og data
   // ---------------------------------------------------
 
-  const [now, setNow] = useState(new Date());
-  const [tasks, setTasks] = useState(initialTasks);
-  const [editing, setEditing] = useState(false);
-  const [hidden, setHidden] = useState<string[]>([]);
-  const [order, setOrder] = useState([
-    'family',
-    'tasks',
-    'home',
-  ]);
+useEffect(() => {
+  localStorage.setItem(
+    'family-dashboard.tasks',
+    JSON.stringify(tasks)
+  );
+}, [tasks]);
+
+useEffect(() => {
+  localStorage.setItem(
+    'family-dashboard.hidden',
+    JSON.stringify(hidden)
+  );
+}, [hidden]);
+
+useEffect(() => {
+  localStorage.setItem(
+    'family-dashboard.order',
+    JSON.stringify(order)
+  );
+}, [order]);
 
   // ---------------------------------------------------
   // 4.2 Ur og automatisk tema
