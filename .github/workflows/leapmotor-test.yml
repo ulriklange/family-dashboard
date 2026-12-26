@@ -8,11 +8,29 @@ jobs:
   inspect:
     runs-on: ubuntu-latest
     steps:
-      - name: Inspect certificate extensions
+      - name: Inspect TLS connection
         run: |
-          echo | openssl s_client \
+          set +e
+
+          openssl s_client \
             -connect appgateway.leapmotor-international.de:443 \
             -servername appgateway.leapmotor-international.de \
-            2>/dev/null \
-            | openssl x509 -noout -subject -issuer -dates -text \
-            | grep -A 8 -E "Authority Information Access|CA Issuers|CRL Distribution Points|Subject Key Identifier|Authority Key Identifier"
+            -showcerts \
+            </dev/null > tls-output.txt 2>&1
+
+          echo "===== TLS OUTPUT ====="
+          cat tls-output.txt
+
+          echo "===== CERTIFICATE DETAILS ====="
+
+          awk '
+            /-----BEGIN CERTIFICATE-----/ { found=1 }
+            found { print }
+            /-----END CERTIFICATE-----/ { exit }
+          ' tls-output.txt > server.crt
+
+          if grep -q "BEGIN CERTIFICATE" server.crt; then
+            openssl x509 -in server.crt -noout -subject -issuer -dates -text
+          else
+            echo "No certificate was received."
+          fi
