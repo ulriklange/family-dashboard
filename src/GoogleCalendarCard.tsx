@@ -277,3 +277,4 @@ export default function GoogleCalendarCard() {
       {error && <p role="alert">{error}</p>}
     </article>
   );
+}
