@@ -40,9 +40,13 @@ export default {
       const auth = request.headers.get("Authorization");
       const expected = `Bearer ${env.LEAPMOTOR_INGEST_TOKEN}`;
 
-      if (!env.LEAPMOTOR_INGEST_TOKEN || auth !== expected) {
-        return json({ error: "Unauthorized" }, 401);
-      }
+    if (!env.LEAPMOTOR_INGEST_TOKEN) {
+      return json({ error: "Server token not configured" }, 500);
+    }
+    
+    if (auth !== expected) {
+      return json({ error: "Invalid token" }, 401);
+    }
 
       try {
         const body = await request.json();
