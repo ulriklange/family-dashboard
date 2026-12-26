@@ -1,21 +1,18 @@
 
-name: Leapmotor TLS diagnostic
+name: Leapmotor certificate inspection
 
 on:
   workflow_dispatch:
 
 jobs:
-  test:
+  inspect:
     runs-on: ubuntu-latest
     steps:
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Inspect server certificate
+      - name: Inspect certificate extensions
         run: |
           echo | openssl s_client \
             -connect appgateway.leapmotor-international.de:443 \
             -servername appgateway.leapmotor-international.de \
-            -showcerts 2>&1 | head -80
+            2>/dev/null \
+            | openssl x509 -noout -subject -issuer -dates -text \
+            | grep -A 8 -E "Authority Information Access|CA Issuers|CRL Distribution Points|Subject Key Identifier|Authority Key Identifier"
