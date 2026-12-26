@@ -1,5 +1,5 @@
 
-name: Leapmotor connectivity test
+name: Leapmotor TLS diagnostic
 
 on:
   workflow_dispatch:
@@ -13,21 +13,9 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Test Leapmotor server connection
+      - name: Inspect server certificate
         run: |
-          python - <<'PY'
-          import urllib.request
-          import urllib.error
-
-          url = "https://appgateway.leapmotor-international.de/"
-
-          try:
-              response = urllib.request.urlopen(url, timeout=20)
-              print("HTTP status:", response.status)
-          except urllib.error.HTTPError as error:
-              print("HTTP status:", error.code)
-              print("Server responded successfully.")
-          except Exception as error:
-              print("Connection failed:", repr(error))
-              raise
-          PY
+          echo | openssl s_client \
+            -connect appgateway.leapmotor-international.de:443 \
+            -servername appgateway.leapmotor-international.de \
+            -showcerts 2>&1 | head -80
