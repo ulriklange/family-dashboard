@@ -13,6 +13,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import GoogleCalendarCard from './GoogleCalendarCard';
+import WeatherCard from './WeatherCard';
 
 // =====================================================
 // 1. TYPER OG KONSTANTER
@@ -389,14 +390,7 @@ useEffect(() => {
       </Card>
     ),
 
-    weather: (
-      <Card title="Vejret · Ryomgård" icon={<Cloud />}>
-        <div className="metrics">
-          <strong>4°</strong>
-          <span>Let skyet</span>
-        </div>
-      </Card>
-    ),
+weather: <WeatherCard />,
   };
 
   // ---------------------------------------------------
