@@ -612,3 +612,46 @@ footer {
 .calendar-day .event-future {
   opacity: 0.55;
 }
+
+/* Live vejr */
+
+.weather-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 14px;
+}
+
+.weather-main strong {
+  font-size: 34px;
+  font-weight: 650;
+}
+
+.weather-main span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.weather-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.weather-details div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.weather-range {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+  margin-top: 12px;
+  font-size: 11px;
+  color: var(--muted);
+}
