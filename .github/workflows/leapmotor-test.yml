@@ -1,26 +1,46 @@
 
-name: Leapmotor certificate inspection
+name: Leapmotor mTLS connection test
 
 on:
   workflow_dispatch:
 
 jobs:
-  inspect:
+  test:
     runs-on: ubuntu-latest
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Verify Leapmotor TLS certificate
+      - name: Test mTLS connection
+        env:
+          LEAPMOTOR_APP_CERT: ${{ secrets.LEAPMOTOR_APP_CERT }}
+          LEAPMOTOR_APP_KEY: ${{ secrets.LEAPMOTOR_APP_KEY }}
         run: |
+          set -euo pipefail
+
+          CERT_FILE="$RUNNER_TEMP/leapmotor-app.crt"
+          KEY_FILE="$RUNNER_TEMP/leapmotor-app.key"
+
+          trap 'rm -f "$CERT_FILE" "$KEY_FILE"' EXIT
+
+          printf '%s' "$LEAPMOTOR_APP_CERT" > "$CERT_FILE"
+          printf '%s' "$LEAPMOTOR_APP_KEY" > "$KEY_FILE"
+
+          chmod 600 "$CERT_FILE" "$KEY_FILE"
+
           python3 - <<'PY'
           import socket
           import ssl
 
           host = "appgateway.leapmotor-international.de"
-          port = 443
           ca_file = "certs/leapmotor-appsubca-public.pem"
+          cert_file = "/tmp/leapmotor-app.crt"
+          key_file = "/tmp/leapmotor-app.key"
+
+          import os
+          cert_file = os.environ["RUNNER_TEMP"] + "/leapmotor-app.crt"
+          key_file = os.environ["RUNNER_TEMP"] + "/leapmotor-app.key"
 
           context = ssl.create_default_context(cafile=ca_file)
           context.check_hostname = True
@@ -28,16 +48,17 @@ jobs:
           context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
           context.verify_flags &= ~ssl.VERIFY_X509_STRICT
 
-          print("Connecting to Leapmotor...")
-          print("Using pinned AppSubCA certificate.")
+          context.load_cert_chain(
+              certfile=cert_file,
+              keyfile=key_file
+          )
 
-          with socket.create_connection((host, port), timeout=20) as sock:
+          print("Connecting with Leapmotor client certificate...")
+
+          with socket.create_connection((host, 443), timeout=20) as sock:
               with context.wrap_socket(sock, server_hostname=host) as tls:
-                  cert = tls.getpeercert()
-
-                  print("TLS verification: SUCCESS")
+                  print("mTLS handshake: SUCCESS")
                   print("TLS version:", tls.version())
                   print("Cipher:", tls.cipher()[0])
-                  print("Server subject:", cert.get("subject"))
-                  print("Server issuer:", cert.get("issuer"))
+
           PY
