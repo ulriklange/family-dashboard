@@ -1,1 +1,470 @@
-*{box-sizing:border-box}html,body,#root{margin:0;min-height:100%;font-family:Inter,system-ui,sans-serif}body{background:var(--page)}:root{--page:#20252b;--surface:#303840;--surface2:#39434d;--text:#f1f4f7;--muted:#c3ccd5;--accent:#a9c5e0;--line:#596570;--control:#394550;color-scheme:dark}html[data-theme=morning]{--page:#f1e9db;--surface:#fff8ed;--surface2:#e9dfd0;--text:#303943;--muted:#68727b;--accent:#647f9a;--line:#d6cbbd;--control:#e5e9ec;color-scheme:light}html[data-theme=day]{--page:#e9eff3;--surface:#fff;--surface2:#e1e9ef;--text:#263440;--muted:#657582;--accent:#587d9e;--line:#d4dee6;--control:#e4ebf0;color-scheme:light}html[data-theme=evening]{--page:#37343a;--surface:#48434a;--surface2:#554b50;--text:#f5ece8;--muted:#d0c0ba;--accent:#e0b99b;--line:#6d5e60;--control:#554b50;color-scheme:dark}html[data-theme=night]{--page:#20252b;--surface:#303840;--surface2:#39434d;--text:#f1f4f7;--muted:#c3ccd5;--accent:#a9c5e0;--line:#596570;--control:#394550;color-scheme:dark}body{background:var(--page);color:var(--text);transition:background 2s,color 2s}.app{max-width:1440px;margin:auto;padding:16px 20px}header,.brand,.topright,nav,.welcome,.spread,.event,.metrics,.themebar,.editrow{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:4px 0 14px;border-bottom:1px solid var(--line)}.brand{justify-content:flex-start;font-size:17px}.brandmark{color:var(--accent);font-size:23px}.topright{color:var(--muted);font-size:13px}nav{justify-content:flex-start;overflow:auto;padding:12px 0}nav button,.secondary,.editrow button{border:0;border-radius:8px;padding:8px 11px;background:transparent;color:var(--text);white-space:nowrap;cursor:pointer}nav button.active{background:var(--surface2);color:var(--accent);font-weight:700}.online{color:#71b995}.welcome{margin:8px 0 14px}h1{font-size:24px;margin:0 0 4px}p{margin:4px 0;color:var(--muted)}.welcome p,.themebar small,small{font-size:12px;color:var(--muted)}.secondary{background:var(--control);border:1px solid var(--line)}.themebar{background:var(--surface2);padding:10px 12px;border-radius:10px;margin-bottom:14px}.themelabel{font-weight:650;margin:3px 0}select{background:var(--control);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px}.columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}h2{display:flex;align-items:center;gap:8px;font-size:15px;margin:7px 0 10px}h2 svg,h3 svg{width:16px;height:16px;color:var(--accent)}.card{background:var(--surface);padding:13px;border-radius:11px;margin-bottom:10px;transition:background 2s}h3{font-size:13px;margin:0 0 10px;display:flex;align-items:center;gap:7px}.event{justify-content:flex-start;padding:4px 0}.event b{color:var(--accent)}hr{border:0;border-top:1px solid var(--line);margin:10px 0}.card p{color:var(--text);font-size:13px}.spread{margin:7px 0}.metrics{justify-content:flex-start;gap:28px;margin:10px 0}.metrics strong{font-size:21px}.progress{height:6px;border-radius:8px;background:var(--line);overflow:hidden;margin:8px 0}.progress i{height:100%;display:block;background:var(--accent)}.task{display:flex;align-items:center;gap:8px;padding:7px 0;font-size:13px}.task input{accent-color:var(--accent)}.task small{margin-left:auto}.done{text-decoration:line-through;color:var(--muted)}.editor{background:var(--surface2);border:1px solid var(--line);border-radius:11px;padding:13px;margin-bottom:14px}.editor p{font-size:12px}.editrow{border-bottom:1px solid var(--line);padding:7px 0}.editrow button{background:var(--control);border:1px solid var(--line);padding:4px 9px}.editrow button:disabled{opacity:.35}footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}@media(max-width:700px){.app{padding:12px}.columns{grid-template-columns:1fr}.welcome{align-items:flex-start}h1{font-size:21px}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* =====================================================
+   1. GRUNDLÆGGENDE OPSÆTNING
+   ===================================================== */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+body {
+  background: var(--page);
+  color: var(--text);
+  transition: background 2s, color 2s;
+}
+
+
+/* =====================================================
+   2. FARVETEMAER
+   ===================================================== */
+
+/* Standard / Nat */
+
+:root {
+  --page: #20252b;
+  --surface: #303840;
+  --surface2: #39434d;
+  --text: #f1f4f7;
+  --muted: #c3ccd5;
+  --accent: #a9c5e0;
+  --line: #596570;
+  --control: #394550;
+
+  color-scheme: dark;
+}
+
+
+/* Morgen */
+
+html[data-theme="morning"] {
+  --page: #f1e9db;
+  --surface: #fff8ed;
+  --surface2: #e9dfd0;
+  --text: #303943;
+  --muted: #68727b;
+  --accent: #647f9a;
+  --line: #d6cbbd;
+  --control: #e5e9ec;
+
+  color-scheme: light;
+}
+
+
+/* Dag */
+
+html[data-theme="day"] {
+  --page: #e9eff3;
+  --surface: #fff;
+  --surface2: #e1e9ef;
+  --text: #263440;
+  --muted: #657582;
+  --accent: #587d9e;
+  --line: #d4dee6;
+  --control: #e4ebf0;
+
+  color-scheme: light;
+}
+
+
+/* Aften */
+
+html[data-theme="evening"] {
+  --page: #37343a;
+  --surface: #48434a;
+  --surface2: #554b50;
+  --text: #f5ece8;
+  --muted: #d0c0ba;
+  --accent: #e0b99b;
+  --line: #6d5e60;
+  --control: #554b50;
+
+  color-scheme: dark;
+}
+
+
+/* Nat */
+
+html[data-theme="night"] {
+  --page: #20252b;
+  --surface: #303840;
+  --surface2: #39434d;
+  --text: #f1f4f7;
+  --muted: #c3ccd5;
+  --accent: #a9c5e0;
+  --line: #596570;
+  --control: #394550;
+
+  color-scheme: dark;
+}
+
+
+/* =====================================================
+   3. HOVEDLAYOUT
+   ===================================================== */
+
+.app {
+  max-width: 1440px;
+  margin: auto;
+  padding: 16px 20px;
+}
+
+
+/* Fælles flex-layout */
+
+header,
+.brand,
+.topright,
+nav,
+.welcome,
+.spread,
+.event,
+.metrics,
+.themebar,
+.editrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+
+/* =====================================================
+   4. TOPBJÆLKE
+   ===================================================== */
+
+header {
+  padding: 4px 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  justify-content: flex-start;
+  font-size: 17px;
+}
+
+.brandmark {
+  color: var(--accent);
+  font-size: 23px;
+}
+
+.topright {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.online {
+  color: #71b995;
+}
+
+
+/* =====================================================
+   5. NAVIGATION
+   ===================================================== */
+
+nav {
+  justify-content: flex-start;
+  overflow: auto;
+  padding: 12px 0;
+}
+
+nav button,
+.secondary,
+.editrow button {
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 11px;
+  background: transparent;
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Navigationens ikoner og tekst */
+
+nav button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+nav button.active {
+  background: var(--surface2);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+
+/* =====================================================
+   6. VELKOMST OG TEKSTER
+   ===================================================== */
+
+.welcome {
+  margin: 8px 0 14px;
+}
+
+h1 {
+  font-size: 24px;
+  margin: 0 0 4px;
+}
+
+p {
+  margin: 4px 0;
+  color: var(--muted);
+}
+
+.welcome p,
+.themebar small,
+small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.secondary {
+  background: var(--control);
+  border: 1px solid var(--line);
+}
+
+
+/* =====================================================
+   7. FARVETEMA-KONTROL
+   ===================================================== */
+
+.themebar {
+  background: var(--surface2);
+  padding: 10px 12px;
+  border-radius: 10px;
+  margin-bottom: 14px;
+}
+
+.themelabel {
+  font-weight: 650;
+  margin: 3px 0;
+}
+
+select {
+  background: var(--control);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px;
+}
+
+
+/* =====================================================
+   8. DASHBOARD-KOLONNER
+   ===================================================== */
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+
+/* Kolonneoverskrifter */
+
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  margin: 7px 0 10px;
+}
+
+h2 svg,
+h3 svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+
+
+/* =====================================================
+   9. KORT
+   ===================================================== */
+
+.card {
+  background: var(--surface);
+  padding: 13px;
+  border-radius: 11px;
+  margin-bottom: 10px;
+  transition: background 2s;
+}
+
+h3 {
+  font-size: 13px;
+  margin: 0 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+
+/* Kalenderbegivenheder */
+
+.event {
+  justify-content: flex-start;
+  padding: 4px 0;
+}
+
+.event b {
+  color: var(--accent);
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 10px 0;
+}
+
+.card p {
+  color: var(--text);
+  font-size: 13px;
+}
+
+
+/* Kort med fordelte elementer */
+
+.spread {
+  margin: 7px 0;
+}
+
+
+/* Målinger */
+
+.metrics {
+  justify-content: flex-start;
+  gap: 28px;
+  margin: 10px 0;
+}
+
+.metrics strong {
+  font-size: 21px;
+}
+
+
+/* =====================================================
+   10. OPGAVER OG FREMGANG
+   ===================================================== */
+
+.progress {
+  height: 6px;
+  border-radius: 8px;
+  background: var(--line);
+  overflow: hidden;
+  margin: 8px 0;
+}
+
+.progress i {
+  height: 100%;
+  display: block;
+  background: var(--accent);
+}
+
+.task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  font-size: 13px;
+}
+
+.task input {
+  accent-color: var(--accent);
+}
+
+.task small {
+  margin-left: auto;
+}
+
+.done {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+
+/* =====================================================
+   11. TILPASNINGSPANEL
+   ===================================================== */
+
+.editor {
+  background: var(--surface2);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 13px;
+  margin-bottom: 14px;
+}
+
+.editor p {
+  font-size: 12px;
+}
+
+.editrow {
+  border-bottom: 1px solid var(--line);
+  padding: 7px 0;
+}
+
+.editrow button {
+  background: var(--control);
+  border: 1px solid var(--line);
+  padding: 4px 9px;
+}
+
+.editrow button:disabled {
+  opacity: 0.35;
+}
+
+
+/* =====================================================
+   12. FOOTER
+   ===================================================== */
+
+footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+  padding: 10px;
+}
+
+
+/* =====================================================
+   13. MOBILVISNING
+   ===================================================== */
+
+@media (max-width: 700px) {
+  .app {
+    padding: 12px;
+  }
+
+  .columns {
+    grid-template-columns: 1fr;
+  }
+
+  .welcome {
+    align-items: flex-start;
+  }
+
+  h1 {
+    font-size: 21px;
+  }
+}
+
+
+/* =====================================================
+   14. TILGÆNGELIGHED
+   ===================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
