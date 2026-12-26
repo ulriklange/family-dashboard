@@ -3,7 +3,6 @@ import {
   House,
   Users,
   CheckSquare,
-  CalendarDays,
   Sun,
   Cloud,
   Car,
@@ -13,6 +12,7 @@ import {
   Zap,
   ChevronDown,
 } from 'lucide-react';
+import GoogleCalendarCard from './GoogleCalendarCard';
 
 // =====================================================
 // 1. TYPER OG KONSTANTER
@@ -262,27 +262,7 @@ useEffect(() => {
   const cards: Record<string, JSX.Element> = {
 
     // Familien
-    calendar: (
-      <Card title="Kalender" icon={<CalendarDays />}>
-        <div className="event">
-          <b>15:30</b>
-          <span>Hent Alvin</span>
-        </div>
-
-        <div className="event">
-          <b>18:00</b>
-          <span>Aftensmad</span>
-        </div>
-
-        <hr />
-
-        <small>I MORGEN · 10:00</small>
-        <p>Besøg hos bedsteforældrene</p>
-
-        <small>MANDAG · 08:00</small>
-        <p>Skole og arbejde</p>
-      </Card>
-    ),
+    calendar: <GoogleCalendarCard />,
 
     reminders: (
       <Card title="Påmindelser" icon={<Bell />}>
