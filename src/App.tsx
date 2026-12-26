@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useState,type JSX} from 'react';
 import {House,Users,CheckSquare,CalendarDays,Sun,Cloud,Car,Music,SlidersHorizontal,Bell,Zap,ChevronDown,Check} from 'lucide-react';
 type ThemeMode='auto'|'light'|'dark';
 type Phase='morning'|'day'|'evening'|'night';
