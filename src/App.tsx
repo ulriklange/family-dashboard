@@ -167,6 +167,27 @@ export default function App() {
   // 4.1 Tilstand og data
   // ---------------------------------------------------
 
+
+const [now, setNow] = useState(new Date());
+
+const [tasks, setTasks] = useState(() =>
+  loadLocal('family-dashboard.tasks', initialTasks)
+);
+
+const [editing, setEditing] = useState(false);
+
+const [hidden, setHidden] = useState<string[]>(() =>
+  loadLocal('family-dashboard.hidden', [])
+);
+
+const [order, setOrder] = useState<string[]>(() =>
+  loadLocal('family-dashboard.order', [
+    'family',
+    'tasks',
+    'home',
+  ])
+);
+
 useEffect(() => {
   localStorage.setItem(
     'family-dashboard.tasks',
