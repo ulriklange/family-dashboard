@@ -40,13 +40,13 @@ export default {
       const auth = request.headers.get("Authorization");
       const expected = `Bearer ${env.LEAPMOTOR_INGEST_TOKEN}`;
 
-    if (!env.LEAPMOTOR_INGEST_TOKEN) {
-      console.log("INGEST_SECRET_CHECK:", {
-      exists: Boolean(env.LEAPMOTOR_INGEST_TOKEN),
-      type: typeof env.LEAPMOTOR_INGEST_TOKEN,
-      });
-      return json({ error: "Server token not configured" }, 500);
-    }
+if (!env.LEAPMOTOR_INGEST_TOKEN) {
+  return json({
+    error: "Server token not configured",
+    secretExists: Boolean(env.LEAPMOTOR_INGEST_TOKEN),
+    secretType: typeof env.LEAPMOTOR_INGEST_TOKEN,
+  }, 500);
+}
     
     if (auth !== expected) {
       return json({ error: "Invalid token" }, 401);
