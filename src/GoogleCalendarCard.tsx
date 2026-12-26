@@ -275,23 +275,5 @@ export default function GoogleCalendarCard() {
       {loading && <p>Henter kalender…</p>}
 
       {error && <p role="alert">{error}</p>}
-
-      <button
-        className="secondary"
-        onClick={signIn}
-        disabled={!ready || loading}
-      >
-        {loading
-          ? 'Henter kalender…'
-          : events.length
-            ? 'Opdater kalender'
-            : 'Log ind med Google'}
-      </button>
-
-      {visibleEvents.length > 0 && (
-        <small style={{ display: 'block', marginTop: 10 }}>
-          I dag + 6 dage · {visibleEvents.length} aftaler
-        </small>
-      )}
     </article>
   );
