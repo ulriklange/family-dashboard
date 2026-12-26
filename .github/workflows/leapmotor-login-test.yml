@@ -94,6 +94,12 @@ jobs:
                   print("CAR_TYPE:", vehicle.car_type)
                   print("IS_SHARED:", vehicle.is_shared)
 
+              print("Fetching vehicle status...")
+              status = client.get_vehicle_status(vehicles[0])
+              
+              print("STATUS_TYPE:", type(status).__name__)
+              print("VEHICLE_STATUS_FETCH_SUCCESS")
+              
               print("LOGIN_TEST_SUCCESS")
 
           except Exception as exc:
