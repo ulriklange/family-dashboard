@@ -20,9 +20,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") {
-      return new Response(null, {
-        headers: corsHeaders,
-      });
+      return new Response(null, { headers: corsHeaders });
     }
 
     if (url.pathname === "/api/health") {
@@ -33,8 +31,26 @@ export default {
       });
     }
 
-    return json({
-      error: "Not found",
-    }, 404);
+    if (url.pathname === "/api/leapmotor/connection-test") {
+      try {
+        const response = await env.LEAPMOTOR_MTLS.fetch(
+          "https://appgateway.leapmotor-international.de/",
+          { method: "GET", redirect: "manual" }
+        );
+
+        return json({
+          status: "response_received",
+          httpStatus: response.status,
+          message: "Leapmotor server responded to the mTLS request",
+        });
+      } catch (error) {
+        return json({
+          status: "connection_error",
+          message: String(error),
+        }, 502);
+      }
+    }
+
+    return json({ error: "Not found" }, 404);
   },
 };
