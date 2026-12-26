@@ -333,9 +333,6 @@ function isoWeek(date: Date) {
     </section>
   );
 })}
-          </span>
-        </div>
-      ))}
 
       {!visibleEvents.length && !loading && (
         <p>Ingen kommende aftaler.</p>
