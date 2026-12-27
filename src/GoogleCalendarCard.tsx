@@ -230,8 +230,21 @@ export default function GoogleCalendarCard() {
             : null;
 
         // Vis kun ugenummer ved første viste dag i hver uge
+                function getWeekKey(date: Date) {
+          const monday = new Date(
+            date.getFullYear(),
+            date.getMonth(),
+            date.getDate()
+          );
+
+          const weekday = monday.getDay() || 7;
+          monday.setDate(monday.getDate() - weekday + 1);
+
+          return `${monday.getFullYear()}-${monday.getMonth()}-${monday.getDate()}`;
+        }
+
         const showWeekNumber =
-          !previousDay || isoWeek(previousDay) !== isoWeek(day);
+          !previousDay || getWeekKey(previousDay) !== getWeekKey(day);
 
         return (
           <section
