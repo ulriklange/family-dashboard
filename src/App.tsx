@@ -25,6 +25,24 @@ type Phase = 'morning' | 'day' | 'evening' | 'night';
 const LAT = 56.38;
 const LON = 10.5;
 
+const defaultCardOrder: Record<string, string[]> = {
+  family: ['calendar', 'reminders', 'tasks'],
+  everyday: ['dinner', 'weather', 'music'],
+  home: ['climate', 'energy', 'car'],
+};
+
+const cardTitles: Record<string, string> = {
+  calendar: 'Kalender',
+  reminders: 'Påmindelser',
+  tasks: 'Opgaver',
+  dinner: 'Aftensmad',
+  weather: 'Vejr',
+  music: 'Sonos',
+  climate: 'Indeklima',
+  energy: 'Forbrug',
+  car: 'Leapmotor',
+};
+
 // =====================================================
 // 2. SOLTIDER OG AUTOMATISK FARVETEMA
 // =====================================================
@@ -82,7 +100,6 @@ function solar(date: Date, rise: boolean) {
       : (Math.acos(ch) * 180) / Math.PI) / 15;
 
   const utc = h + ra - 0.06571 * t - 6.622 - lng;
-
   const mins = ((utc * 60) % 1440 + 1440) % 1440;
 
   return new Date(
@@ -154,6 +171,7 @@ const initialTasks = [
 // =====================================================
 // 4. HOVEDKOMPONENT
 // =====================================================
+
 function loadLocal<T>(key: string, fallback: T): T {
   try {
     const saved = localStorage.getItem(key);
@@ -169,47 +187,42 @@ export default function App() {
   // 4.1 Tilstand og data
   // ---------------------------------------------------
 
+  const [now, setNow] = useState(new Date());
 
-const [now, setNow] = useState(new Date());
-
-const [tasks, setTasks] = useState(() =>
-  loadLocal('family-dashboard.tasks', initialTasks)
-);
-
-const [editing, setEditing] = useState(false);
-
-const [hidden, setHidden] = useState<string[]>(() =>
-  loadLocal('family-dashboard.hidden', [])
-);
-
-const [order, setOrder] = useState<string[]>(() =>
-  loadLocal('family-dashboard.order', [
-    'family',
-    'tasks',
-    'home',
-  ])
-);
-
-useEffect(() => {
-  localStorage.setItem(
-    'family-dashboard.tasks',
-    JSON.stringify(tasks)
+  const [tasks, setTasks] = useState(() =>
+    loadLocal('family-dashboard.tasks', initialTasks)
   );
-}, [tasks]);
 
-useEffect(() => {
-  localStorage.setItem(
-    'family-dashboard.hidden',
-    JSON.stringify(hidden)
-  );
-}, [hidden]);
+  const [editing, setEditing] = useState(false);
 
-useEffect(() => {
-  localStorage.setItem(
-    'family-dashboard.order',
-    JSON.stringify(order)
+  const [hidden, setHidden] = useState<string[]>(() =>
+    loadLocal('family-dashboard.hidden', [])
   );
-}, [order]);
+
+  const [cardOrder, setCardOrder] = useState<Record<string, string[]>>(
+    () => loadLocal('family-dashboard.cardOrder', defaultCardOrder)
+  );
+
+  useEffect(() => {
+    localStorage.setItem(
+      'family-dashboard.tasks',
+      JSON.stringify(tasks)
+    );
+  }, [tasks]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      'family-dashboard.hidden',
+      JSON.stringify(hidden)
+    );
+  }, [hidden]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      'family-dashboard.cardOrder',
+      JSON.stringify(cardOrder)
+    );
+  }, [cardOrder]);
 
   // ---------------------------------------------------
   // 4.2 Ur og automatisk tema
@@ -277,7 +290,6 @@ useEffect(() => {
       </Card>
     ),
 
-    // Dagens gøremål
     tasks: (
       <Card title="Opgaver" icon={<CheckSquare />}>
         <div className="spread">
@@ -324,11 +336,23 @@ useEffect(() => {
       </Card>
     ),
 
+    // Hverdagen
     dinner: (
       <Card title="Aftensmad" icon={<Sun />}>
         <div className="spread">
           <span>Dagens ret</span>
           <small>MadOverblik</small>
+        </div>
+      </Card>
+    ),
+
+    weather: <WeatherCard />,
+
+    music: (
+      <Card title="Sonos" icon={<Music />}>
+        <div className="spread">
+          <span>Ingen afspilning</span>
+          <small>0 rum</small>
         </div>
       </Card>
     ),
@@ -372,21 +396,10 @@ useEffect(() => {
     ),
 
     car: <LeapmotorCard />,
-
-    music: (
-      <Card title="Sonos" icon={<Music />}>
-        <div className="spread">
-          <span>Ingen afspilning</span>
-          <small>0 rum</small>
-        </div>
-      </Card>
-    ),
-
-weather: <WeatherCard />,
   };
 
   // ---------------------------------------------------
-  // 4.5 Dashboard-kolonner
+  // 4.5 Faste dashboard-kolonner
   // ---------------------------------------------------
 
   const sections: Record<
@@ -401,44 +414,58 @@ weather: <WeatherCard />,
     family: {
       title: 'Familien',
       icon: <Users />,
-      items: ['calendar', 'reminders'],
+      items: ['calendar', 'reminders', 'tasks'],
     },
 
-    tasks: {
-      title: 'Dagens gøremål',
-      icon: <CheckSquare />,
-      items: ['tasks', 'dinner'],
+    everyday: {
+      title: 'Hverdagen',
+      icon: <Sun />,
+      items: ['dinner', 'weather', 'music'],
     },
 
     home: {
       title: 'Hjemmet',
       icon: <House />,
-      items: [
-        'climate',
-        'energy',
-        'car',
-        'music',
-        'weather',
-      ],
+      items: ['climate', 'energy', 'car'],
     },
   };
 
   // ---------------------------------------------------
-  // 4.6 Flyt kolonner
+  // 4.6 Flyt kort inden for egen kolonne
   // ---------------------------------------------------
 
-  const move = (id: string, delta: number) =>
-    setOrder((old) => {
-      const a = [...old];
-      const i = a.indexOf(id);
-      const j = i + delta;
+  const moveCard = (
+    sectionId: string,
+    cardId: string,
+    delta: number
+  ) => {
+    setCardOrder((old) => {
+      const items = [
+        ...(old[sectionId] ?? sections[sectionId].items),
+      ];
 
-      if (j < 0 || j >= a.length) return old;
+      const currentIndex = items.indexOf(cardId);
+      const nextIndex = currentIndex + delta;
 
-      [a[i], a[j]] = [a[j], a[i]];
+      if (
+        currentIndex < 0 ||
+        nextIndex < 0 ||
+        nextIndex >= items.length
+      ) {
+        return old;
+      }
 
-      return a;
+      [items[currentIndex], items[nextIndex]] = [
+        items[nextIndex],
+        items[currentIndex],
+      ];
+
+      return {
+        ...old,
+        [sectionId]: items,
+      };
     });
+  };
 
   // ===================================================
   // 5. VISNING
@@ -509,60 +536,62 @@ weather: <WeatherCard />,
           <b>Tilpas Overblik</b>
 
           <p>
-            Flyt kolonner eller skjul kort.
+            Flyt kort op eller ned inden for deres egen kategori,
+            eller skjul kort. Kolonnerne kan ikke flyttes.
             Ændringer gemmes lokalt i denne prototype.
           </p>
 
-          {order.map((id, i) => (
-            <div className="editrow" key={id}>
-              <b>{sections[id].title}</b>
+          {Object.entries(sections).map(([id, section]) => {
+            const items = cardOrder[id] ?? section.items;
 
-              <span>
-                <button
-                  onClick={() => move(id, -1)}
-                  disabled={!i}
-                >
-                  ↑
-                </button>
+            return (
+              <div key={id}>
+                <b>{section.title}</b>
 
-                <button
-                  onClick={() => move(id, 1)}
-                  disabled={i === 2}
-                >
-                  ↓
-                </button>
-              </span>
-            </div>
-          ))}
+                {items.map((key, index) => (
+                  <div className="editrow" key={key}>
+                    <span>{cardTitles[key] ?? key}</span>
 
-          {Object.entries(sections).map(([id, s]) => (
-            <div key={id}>
-              <small>{s.title}</small>
+                    <span>
+                      <button
+                        onClick={() => moveCard(id, key, -1)}
+                        disabled={index === 0}
+                        aria-label={`Flyt ${cardTitles[key] ?? key} op`}
+                      >
+                        ↑
+                      </button>
 
-              {s.items.map((key) => (
-                <label className="editrow" key={key}>
-                  <span>{key}</span>
+                      <button
+                        onClick={() => moveCard(id, key, 1)}
+                        disabled={index === items.length - 1}
+                        aria-label={`Flyt ${cardTitles[key] ?? key} ned`}
+                      >
+                        ↓
+                      </button>
 
-                  <input
-                    type="checkbox"
-                    checked={!hidden.includes(key)}
-                    onChange={() =>
-                      setHidden((old) =>
-                        old.includes(key)
-                          ? old.filter((x) => x !== key)
-                          : [...old, key]
-                      )
-                    }
-                  />
-                </label>
-              ))}
-            </div>
-          ))}
+                      <input
+                        type="checkbox"
+                        checked={!hidden.includes(key)}
+                        aria-label={`Vis ${cardTitles[key] ?? key}`}
+                        onChange={() =>
+                          setHidden((old) =>
+                            old.includes(key)
+                              ? old.filter((x) => x !== key)
+                              : [...old, key]
+                          )
+                        }
+                      />
+                    </span>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
 
           <button
             className="secondary"
             onClick={() => {
-              setOrder(['family', 'tasks', 'home']);
+              setCardOrder(defaultCardOrder);
               setHidden([]);
             }}
           >
@@ -573,18 +602,18 @@ weather: <WeatherCard />,
 
       {/* Dashboard-kolonner */}
       <div className="columns">
-        {order.map((id) => (
+        {Object.entries(sections).map(([id, section]) => (
           <section key={id}>
             <h2>
-              {sections[id].icon}
-              {sections[id].title}
+              {section.icon}
+              {section.title}
             </h2>
 
-            {sections[id].items
-              .filter((k) => !hidden.includes(k))
-              .map((k) => (
-                <div key={k}>
-                  {cards[k]}
+            {(cardOrder[id] ?? section.items)
+              .filter((key) => !hidden.includes(key))
+              .map((key) => (
+                <div key={key}>
+                  {cards[key]}
                 </div>
               ))}
           </section>
