@@ -12,7 +12,7 @@ type Event = {
 };
 
 const API_BASE =
-  'https://family-dashboard-private.ulrikh87.workers.dev';
+  'https://family-dashboard.ulrikh87.workers.dev';
 
 export default function GoogleCalendarCard() {
   const [connected, setConnected] = useState(false);
