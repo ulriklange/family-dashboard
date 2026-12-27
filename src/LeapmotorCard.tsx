@@ -41,38 +41,37 @@ export default function LeapmotorCard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
-  useEffect(() => {
-    let active = true;
+  async function loadData() {
+    setLoading(true);
 
-    const loadData = async () => {
-      try {
-        const response = await fetch(API_URL, {
-          cache: 'no-store',
-        });
+    try {
+      const response = await fetch(API_URL, {
+        cache: 'no-store',
+      });
 
-        if (!response.ok) {
-          throw new Error('Bilens data kunne ikke hentes');
-        }
-
-        const result: LeapmotorData = await response.json();
-
-        if (active) {
-          setData(result);
-          setError(false);
-        }
-      } catch {
-        if (active) setError(true);
-      } finally {
-        if (active) setLoading(false);
+      if (!response.ok) {
+        throw new Error('Bilens data kunne ikke hentes');
       }
-    };
 
-    loadData();
+      const result: LeapmotorData = await response.json();
 
-    const timer = window.setInterval(loadData, 5 * 60 * 1000);
+      setData(result);
+      setError(false);
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadData();
+
+    const timer = window.setInterval(() => {
+      void loadData();
+    }, 5 * 60 * 1000);
 
     return () => {
-      active = false;
       window.clearInterval(timer);
     };
   }, []);
@@ -84,12 +83,18 @@ export default function LeapmotorCard() {
           <Car />
           Leapmotor B10
         </h3>
+
         <button
           className="leapmotor-refresh"
-          onClick={() => window.location.reload()}
-          title="Opdater dashboard"
+          onClick={() => void loadData()}
+          disabled={loading}
+          title="Opdater bildata"
+          aria-label="Opdater bildata"
         >
-          <RefreshCw size={14} />
+          <RefreshCw
+            size={14}
+            className={loading ? 'spinning' : ''}
+          />
         </button>
       </div>
 
@@ -167,7 +172,9 @@ export default function LeapmotorCard() {
       )}
 
       {error && data && (
-        <small>Kunne ikke hente nyeste data. Viser seneste gemte måling.</small>
+        <small>
+          Kunne ikke hente nyeste data. Viser seneste gemte måling.
+        </small>
       )}
     </article>
   );
