@@ -729,6 +729,16 @@ footer {
   cursor: pointer;
 }
 
+.leapmotor-refresh .spinning {
+  animation: leapmotor-spin 1s linear infinite;
+}
+
+@keyframes leapmotor-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .leapmotor-refresh:hover {
   background: var(--surface2);
   color: var(--accent);
