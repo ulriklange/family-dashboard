@@ -4,6 +4,23 @@ const allowedOrigins = [
   "https://family-dashboard-private.ulrikh87.workers.dev",
 ];
 
+const DASHBOARD_URL =
+  "https://family-dashboard-private.ulrikh87.workers.dev";
+
+const GOOGLE_REDIRECT_URI =
+  "https://family-dashboard-private.ulrikh87.workers.dev/api/google/callback";
+
+const GOOGLE_CALENDARS = [
+  {
+    id: "lcpjk4r00kfitn72tmo3ovn95o@group.calendar.google.com",
+    name: "Ulle og Mille",
+  },
+  {
+    id: "6ff01e72cef1ff98035da7554a4b997658c668a77a88b1fb1671f529bed3e284@group.calendar.google.com",
+    name: "Hjælp til Alvin og Livia",
+  },
+];
+
 function getCorsHeaders(request) {
   const origin = request.headers.get("Origin");
 
@@ -22,6 +39,7 @@ function json(data, request, status = 200) {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
       ...getCorsHeaders(request),
     },
   });
@@ -29,6 +47,41 @@ function json(data, request, status = 200) {
 
 function isNumber(value) {
   return typeof value === "number" && Number.isFinite(value);
+}
+
+function redirect(url) {
+  return Response.redirect(url, 302);
+}
+
+async function getGoogleAccessToken(env) {
+  const refreshToken = await env.GOOGLE_TOKENS.get("refresh_token");
+
+  if (!refreshToken) {
+    throw new Error("Google account is not connected");
+  }
+
+  const body = new URLSearchParams({
+    client_id: env.GOOGLE_CLIENT_ID,
+    client_secret: env.GOOGLE_CLIENT_SECRET,
+    refresh_token: refreshToken,
+    grant_type: "refresh_token",
+  });
+
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body,
+  });
+
+  const data = await response.json();
+
+  if (!response.ok || !data.access_token) {
+    throw new Error("Could not refresh Google access token");
+  }
+
+  return data.access_token;
 }
 
 export default {
@@ -41,6 +94,7 @@ export default {
       });
     }
 
+    // Health check
     if (url.pathname === "/api/health" && request.method === "GET") {
       return json({
         status: "ok",
@@ -49,7 +103,189 @@ export default {
       }, request);
     }
 
-    // Receive vehicle data from GitHub Actions
+    // GOOGLE OAUTH: Start login
+    if (url.pathname === "/api/google/login" && request.method === "GET") {
+      if (
+        !env.GOOGLE_CLIENT_ID ||
+        !env.GOOGLE_CLIENT_SECRET ||
+        !env.GOOGLE_TOKENS
+      ) {
+        return json({
+          error: "Google OAuth is not configured",
+        }, request, 500);
+      }
+
+      const state = crypto.randomUUID();
+
+      await env.GOOGLE_TOKENS.put(
+        `oauth_state:${state}`,
+        "valid",
+        { expirationTtl: 600 }
+      );
+
+      const params = new URLSearchParams({
+        client_id: env.GOOGLE_CLIENT_ID,
+        redirect_uri: GOOGLE_REDIRECT_URI,
+        response_type: "code",
+        scope: "https://www.googleapis.com/auth/calendar.readonly",
+        access_type: "offline",
+        prompt: "consent",
+        state,
+      });
+
+      return redirect(
+        `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
+      );
+    }
+
+    // GOOGLE OAUTH: Callback
+    if (url.pathname === "/api/google/callback" && request.method === "GET") {
+      const code = url.searchParams.get("code");
+      const state = url.searchParams.get("state");
+      const error = url.searchParams.get("error");
+
+      if (error) {
+        return new Response(
+          "Google login was cancelled or denied: " + error,
+          { status: 400 }
+        );
+      }
+
+      if (!code || !state) {
+        return new Response("Missing OAuth code or state", {
+          status: 400,
+        });
+      }
+
+      const stateKey = `oauth_state:${state}`;
+      const storedState = await env.GOOGLE_TOKENS.get(stateKey);
+
+      if (!storedState) {
+        return new Response("Invalid or expired OAuth state", {
+          status: 400,
+        });
+      }
+
+      await env.GOOGLE_TOKENS.delete(stateKey);
+
+      const body = new URLSearchParams({
+        code,
+        client_id: env.GOOGLE_CLIENT_ID,
+        client_secret: env.GOOGLE_CLIENT_SECRET,
+        redirect_uri: GOOGLE_REDIRECT_URI,
+        grant_type: "authorization_code",
+      });
+
+      const response = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.access_token) {
+        return new Response(
+          "Google token exchange failed. Please try again.",
+          { status: 502 }
+        );
+      }
+
+      if (data.refresh_token) {
+        await env.GOOGLE_TOKENS.put(
+          "refresh_token",
+          data.refresh_token
+        );
+      }
+
+      const dashboard = new URL(DASHBOARD_URL);
+      dashboard.searchParams.set("google", "connected");
+
+      return redirect(dashboard.toString());
+    }
+
+    // GOOGLE: Connection status
+    if (url.pathname === "/api/google/status" && request.method === "GET") {
+      const refreshToken = await env.GOOGLE_TOKENS.get("refresh_token");
+
+      return json({
+        connected: Boolean(refreshToken),
+      }, request);
+    }
+
+    // GOOGLE: Calendar events
+    if (url.pathname === "/api/google/events" && request.method === "GET") {
+      try {
+        const accessToken = await getGoogleAccessToken(env);
+
+        const now = new Date();
+        const end = new Date(now);
+        end.setDate(end.getDate() + 7);
+
+        const allEvents = [];
+
+        for (const calendar of GOOGLE_CALENDARS) {
+          const params = new URLSearchParams({
+            timeMin: now.toISOString(),
+            timeMax: end.toISOString(),
+            singleEvents: "true",
+            orderBy: "startTime",
+            maxResults: "100",
+          });
+
+          const calendarUrl =
+            `https://www.googleapis.com/calendar/v3/calendars/` +
+            `${encodeURIComponent(calendar.id)}/events?${params.toString()}`;
+
+          const response = await fetch(calendarUrl, {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+          });
+
+          const data = await response.json();
+
+          if (!response.ok) {
+            throw new Error("Google Calendar API request failed");
+          }
+
+          for (const event of data.items || []) {
+            allEvents.push({
+              id: event.id,
+              summary: event.summary || "(Ingen titel)",
+              description: event.description || "",
+              location: event.location || "",
+              start: event.start,
+              end: event.end,
+              calendarId: calendar.id,
+              calendarName: calendar.name,
+            });
+          }
+        }
+
+        allEvents.sort((a, b) => {
+          const aStart = a.start.dateTime || a.start.date;
+          const bStart = b.start.dateTime || b.start.date;
+
+          return new Date(aStart) - new Date(bStart);
+        });
+
+        return json({
+          connected: true,
+          events: allEvents,
+          updatedAt: new Date().toISOString(),
+        }, request);
+      } catch (error) {
+        return json({
+          connected: false,
+          error: String(error.message || error),
+        }, request, 401);
+      }
+    }
+
+    // LEAPMOTOR: Receive vehicle data from GitHub Actions
     if (url.pathname === "/api/leapmotor/ingest" && request.method === "POST") {
       const auth = request.headers.get("Authorization");
       const expected = `Bearer ${env.LEAPMOTOR_INGEST_TOKEN}`;
@@ -116,7 +352,7 @@ export default {
       }
     }
 
-    // Return latest vehicle data to the dashboard
+    // LEAPMOTOR: Return latest vehicle data
     if (url.pathname === "/api/leapmotor/status" && request.method === "GET") {
       const stored = await env.LEAPMOTOR_STATUS.get("latest");
 
@@ -136,8 +372,11 @@ export default {
       });
     }
 
-    // Existing mTLS connection test
-    if (url.pathname === "/api/leapmotor/connection-test" && request.method === "GET") {
+    // LEAPMOTOR: Existing mTLS connection test
+    if (
+      url.pathname === "/api/leapmotor/connection-test" &&
+      request.method === "GET"
+    ) {
       try {
         const response = await env.LEAPMOTOR_MTLS.fetch(
           "https://appgateway.leapmotor-international.de/",
