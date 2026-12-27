@@ -1,9 +1,20 @@
+const allowedOrigins = [
+  "https://ulriklange.github.io",
+  "https://family-dashboard-private.ulrikh87.workers.dev",
+];
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "https://ulriklange.github.io",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
-};
+function getCorsHeaders(request) {
+  const origin = request.headers.get("Origin");
+
+  return {
+    "Access-Control-Allow-Origin": allowedOrigins.includes(origin)
+      ? origin
+      : "null",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Vary": "Origin",
+  };
+}
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
