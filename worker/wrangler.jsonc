@@ -6,7 +6,7 @@
   "compatibility_date": "2026-12-26",
   "workers_dev": true,
   "vars": {
-  "GOOGLE_CLIENT_ID": "DIN_GOOGLE_CLIENT_ID"
+  "GOOGLE_CLIENT_ID": "530021074956-14f430uiq99dvaefmkr2203kjb33phji.apps.googleusercontent.com"
   },
   "observability": {
     "enabled": true
