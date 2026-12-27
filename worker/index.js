@@ -1,3 +1,4 @@
+
 const allowedOrigins = [
   "https://ulriklange.github.io",
   "https://family-dashboard-private.ulrikh87.workers.dev",
@@ -16,12 +17,12 @@ function getCorsHeaders(request) {
   };
 }
 
-function json(data, status = 200) {
+function json(data, request, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      ...corsHeaders,
+      ...getCorsHeaders(request),
     },
   });
 }
@@ -35,7 +36,9 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") {
-      return new Response(null, { headers: corsHeaders });
+      return new Response(null, {
+        headers: getCorsHeaders(request),
+      });
     }
 
     if (url.pathname === "/api/health" && request.method === "GET") {
@@ -43,7 +46,7 @@ export default {
         status: "ok",
         service: "family-dashboard-api",
         message: "Worker is running",
-      });
+      }, request);
     }
 
     // Receive vehicle data from GitHub Actions
@@ -51,17 +54,17 @@ export default {
       const auth = request.headers.get("Authorization");
       const expected = `Bearer ${env.LEAPMOTOR_INGEST_TOKEN}`;
 
-if (!env.LEAPMOTOR_INGEST_TOKEN) {
-  return json({
-    error: "Server token not configured",
-    secretExists: Boolean(env.LEAPMOTOR_INGEST_TOKEN),
-    secretType: typeof env.LEAPMOTOR_INGEST_TOKEN,
-  }, 500);
-}
-    
-    if (auth !== expected) {
-      return json({ error: "Invalid token" }, 401);
-    }
+      if (!env.LEAPMOTOR_INGEST_TOKEN) {
+        return json({
+          error: "Server token not configured",
+          secretExists: Boolean(env.LEAPMOTOR_INGEST_TOKEN),
+          secretType: typeof env.LEAPMOTOR_INGEST_TOKEN,
+        }, request, 500);
+      }
+
+      if (auth !== expected) {
+        return json({ error: "Invalid token" }, request, 401);
+      }
 
       try {
         const body = await request.json();
@@ -81,7 +84,7 @@ if (!env.LEAPMOTOR_INGEST_TOKEN) {
           !fields.every(isNumber) ||
           typeof body.isCharging !== "boolean"
         ) {
-          return json({ error: "Invalid vehicle data" }, 400);
+          return json({ error: "Invalid vehicle data" }, request, 400);
         }
 
         const status = {
@@ -104,9 +107,12 @@ if (!env.LEAPMOTOR_INGEST_TOKEN) {
           JSON.stringify(status)
         );
 
-        return json({ status: "ok", message: "Vehicle data saved" });
+        return json({
+          status: "ok",
+          message: "Vehicle data saved",
+        }, request);
       } catch {
-        return json({ error: "Invalid request" }, 400);
+        return json({ error: "Invalid request" }, request, 400);
       }
     }
 
@@ -115,14 +121,17 @@ if (!env.LEAPMOTOR_INGEST_TOKEN) {
       const stored = await env.LEAPMOTOR_STATUS.get("latest");
 
       if (!stored) {
-        return json({ status: "waiting", message: "No vehicle data yet" }, 404);
+        return json({
+          status: "waiting",
+          message: "No vehicle data yet",
+        }, request, 404);
       }
 
       return new Response(stored, {
         headers: {
           "Content-Type": "application/json; charset=utf-8",
           "Cache-Control": "no-store",
-          ...corsHeaders,
+          ...getCorsHeaders(request),
         },
       });
     }
@@ -139,15 +148,15 @@ if (!env.LEAPMOTOR_INGEST_TOKEN) {
           status: "response_received",
           httpStatus: response.status,
           message: "Leapmotor server responded to the mTLS request",
-        });
+        }, request);
       } catch (error) {
         return json({
           status: "connection_error",
           message: String(error),
-        }, 502);
+        }, request, 502);
       }
     }
 
-    return json({ error: "Not found" }, 404);
+    return json({ error: "Not found" }, request, 404);
   },
 };
