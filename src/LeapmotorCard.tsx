@@ -20,6 +20,9 @@ type LeapmotorData = {
 const API_URL =
   'https://family-dashboard.ulrikh87.workers.dev/api/leapmotor/status';
 
+const CAR_IMAGE =
+  'https://leapmotor.dk/wp-content/uploads/2025/10/starry-night-blue_16x9.png';
+
 function formatNumber(value: number) {
   return new Intl.NumberFormat('da-DK').format(value);
 }
@@ -66,10 +69,7 @@ export default function LeapmotorCard() {
 
     loadData();
 
-    const timer = window.setInterval(
-      loadData,
-      5 * 60 * 1000
-    );
+    const timer = window.setInterval(loadData, 5 * 60 * 1000);
 
     return () => {
       active = false;
@@ -78,13 +78,12 @@ export default function LeapmotorCard() {
   }, []);
 
   return (
-    <article className="card">
+    <article className="card leapmotor-card">
       <div className="leapmotor-heading">
         <h3>
           <Car />
           Leapmotor B10
         </h3>
-
         <button
           className="leapmotor-refresh"
           onClick={() => window.location.reload()}
@@ -94,9 +93,13 @@ export default function LeapmotorCard() {
         </button>
       </div>
 
-      {loading && !data && (
-        <p>Henter bildata…</p>
-      )}
+      <img
+        className="leapmotor-image"
+        src={CAR_IMAGE}
+        alt="Leapmotor B10 i Starry Night Blue"
+      />
+
+      {loading && !data && <p>Henter bildata…</p>}
 
       {error && !data && (
         <p>Bildata er midlertidigt utilgængelige.</p>
@@ -109,46 +112,51 @@ export default function LeapmotorCard() {
               <strong>{data.soc}%</strong>
               <small>Batteri</small>
             </div>
-
-            <div className="leapmotor-range">
+            <div>
               <strong>{formatNumber(data.range)} km</strong>
               <small>Rækkevidde</small>
             </div>
           </div>
 
           <div className="leapmotor-progress">
-            <i style={{ width: `${Math.min(100, Math.max(0, data.soc))}%` }} />
+            <i
+              style={{
+                width: `${Math.min(100, Math.max(0, data.soc))}%`,
+              }}
+            />
           </div>
 
-          <div className="spread leapmotor-status">
+          <div className="leapmotor-status">
             <span>
-              <BatteryCharging size={14} />
+              <BatteryCharging size={15} />
               {data.isCharging ? 'Lader' : 'Lader ikke'}
             </span>
             <span>
-              <Gauge size={14} />
+              <Gauge size={15} />
               {formatNumber(data.odometer)} km
             </span>
           </div>
 
           <div className="leapmotor-tires">
-            <div className="leapmotor-tire-heading">
-              <strong>Dæktryk</strong>
-              <small>bar</small>
-            </div>
+            <strong>Dæktryk</strong>
 
             <div className="leapmotor-tire-grid">
-              <span>Venstre for</span>
-              <b>{data.tires.frontLeftBar.toFixed(2)}</b>
-
-              <span>Højre for</span>
-              <b>{data.tires.frontRightBar.toFixed(2)}</b>
-
-              <span>Venstre bag</span>
-              <b>{data.tires.rearLeftBar.toFixed(2)}</b>
-
-              <span>Højre bag</span>
-              <b>{data.tires.rearRightBar.toFixed(2)}</b>
+              <div>
+                <small>Venstre for</small>
+                <b>{data.tires.frontLeftBar.toFixed(2)} bar</b>
+              </div>
+              <div>
+                <small>Højre for</small>
+                <b>{data.tires.frontRightBar.toFixed(2)} bar</b>
+              </div>
+              <div>
+                <small>Venstre bag</small>
+                <b>{data.tires.rearLeftBar.toFixed(2)} bar</b>
+              </div>
+              <div>
+                <small>Højre bag</small>
+                <b>{data.tires.rearRightBar.toFixed(2)} bar</b>
+              </div>
             </div>
           </div>
 
