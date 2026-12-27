@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import GoogleCalendarCard from './GoogleCalendarCard';
 import WeatherCard from './WeatherCard';
+import LeapmotorCard from './LeapmotorCard';
 
 // =====================================================
 // 1. TYPER OG KONSTANTER
@@ -370,16 +371,7 @@ useEffect(() => {
       </Card>
     ),
 
-    car: (
-      <Card title="Leapmotor B10" icon={<Car />}>
-        <div className="metrics">
-          <strong>78%</strong>
-          <strong>326 km</strong>
-        </div>
-
-        <small>Ikke tilsluttet · Demo</small>
-      </Card>
-    ),
+    car: <LeapmotorCard />,
 
     music: (
       <Card title="Sonos" icon={<Music />}>
