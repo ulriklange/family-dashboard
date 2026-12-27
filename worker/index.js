@@ -4,11 +4,8 @@ const allowedOrigins = [
   "https://family-dashboard-private.ulrikh87.workers.dev",
 ];
 
-const DASHBOARD_URL =
-  "https://family-dashboard-private.ulrikh87.workers.dev";
-
-const GOOGLE_REDIRECT_URI =
-  "https://family-dashboard-private.ulrikh87.workers.dev/api/google/callback";
+const DASHBOARD_URL = "https://family-dashboard-private.ulrikh87.workers.dev";
+const GOOGLE_REDIRECT_URI = "https://family-dashboard.ulrikh87.workers.dev/api/google/callback";
 
 const GOOGLE_CALENDARS = [
   {
