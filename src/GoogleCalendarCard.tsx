@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import { CalendarDays, RefreshCw } from 'lucide-react';
 
@@ -10,27 +11,16 @@ type Event = {
   calendarName: string;
 };
 
-const calendars = [
-  {
-    id: 'lcpjk4r00kfitn72tmo3ovn95o@group.calendar.google.com',
-    name: 'Ulle og Mille',
-  },
-  {
-    id: '6ff01e72cef1ff98035da7554a4b997658c668a77a88b1fb1671f529bed3e284@group.calendar.google.com',
-    name: 'Hjælp til Alvin og Livia',
-  },
-];
+const API_BASE =
+  'https://family-dashboard-private.ulrikh87.workers.dev';
 
 export default function GoogleCalendarCard() {
-  const [ready, setReady] = useState(false);
+  const [connected, setConnected] = useState(false);
   const [events, setEvents] = useState<Event[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [now, setNow] = useState(new Date());
 
-  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-
-  // Opdater tidspunktet hvert minut.
   useEffect(() => {
     const timer = window.setInterval(() => {
       setNow(new Date());
@@ -39,97 +29,27 @@ export default function GoogleCalendarCard() {
     return () => window.clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    const src = 'https://accounts.google.com/gsi/client';
-
-    if ((window as any).google?.accounts?.oauth2) {
-      setReady(true);
-      return;
-    }
-
-    let script = document.querySelector<HTMLScriptElement>(
-      `script[src="${src}"]`
-    );
-
-    if (!script) {
-      script = document.createElement('script');
-      script.src = src;
-      script.async = true;
-      script.defer = true;
-      document.head.appendChild(script);
-    }
-
-    script.onload = () => setReady(true);
-    script.onerror = () =>
-      setError('Google-login kunne ikke indlæses.');
-  }, []);
-
-  async function loadEvents(token: string) {
+  async function loadEvents() {
     setLoading(true);
     setError('');
 
     try {
-      const today = new Date();
-      const from = new Date(
-        today.getFullYear(),
-        today.getMonth(),
-        today.getDate()
-      );
+      const response = await fetch(`${API_BASE}/api/google/events`, {
+        cache: 'no-store',
+      });
 
-      const until = new Date(from);
-      until.setDate(until.getDate() + 4);
+      const data = await response.json();
 
-      const results = await Promise.all(
-        calendars.map(async (calendar) => {
-          const params = new URLSearchParams({
-            timeMin: from.toISOString(),
-            timeMax: until.toISOString(),
-            singleEvents: 'true',
-            orderBy: 'startTime',
-            maxResults: '50',
-          });
+      if (!response.ok || !data.connected) {
+        setConnected(false);
+        setEvents([]);
+        throw new Error(
+          data.error || 'Google Kalender er ikke forbundet.'
+        );
+      }
 
-          const response = await fetch(
-            `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendar.id)}/events?${params}`,
-            {
-              headers: {
-                Authorization: `Bearer ${token}`,
-              },
-            }
-          );
-
-          if (!response.ok) {
-            const errorBody = await response.text();
-            let detail = errorBody;
-
-            try {
-              const parsed = JSON.parse(errorBody);
-              detail = parsed.error?.message ?? errorBody;
-            } catch {
-              // Behold den oprindelige fejltekst.
-            }
-
-            throw new Error(
-              `${calendar.name}: Google API ${response.status} – ${detail}`
-            );
-          }
-
-          const data = await response.json();
-
-          return (data.items ?? []).map((event: any) => ({
-            ...event,
-            calendarName: calendar.name,
-          }));
-        })
-      );
-
-      setEvents(
-        results.flat().sort((a, b) => {
-          const startA = a.start?.dateTime ?? a.start?.date ?? '';
-          const startB = b.start?.dateTime ?? b.start?.date ?? '';
-          return startA.localeCompare(startB);
-        })
-      );
+      setConnected(true);
+      setEvents(data.events || []);
     } catch (err) {
       setError(
         err instanceof Error
@@ -141,36 +61,57 @@ export default function GoogleCalendarCard() {
     }
   }
 
-  function signIn() {
-    if (!clientId) {
-      setError('Google Client ID mangler. Kontrollér GitHub-variablen.');
-      return;
+  async function checkConnection() {
+    setLoading(true);
+    setError('');
+
+    try {
+      const response = await fetch(`${API_BASE}/api/google/status`, {
+        cache: 'no-store',
+      });
+
+      if (!response.ok) {
+        throw new Error('Kunne ikke kontrollere Google-forbindelsen.');
+      }
+
+      const data = await response.json();
+
+      if (data.connected) {
+        setConnected(true);
+        await loadEvents();
+      } else {
+        setConnected(false);
+        setEvents([]);
+        setLoading(false);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Kunne ikke kontrollere Google-forbindelsen.'
+      );
+      setLoading(false);
     }
-
-    const google = (window as any).google;
-
-    if (!google?.accounts?.oauth2) {
-      setError('Google-login er ikke klar endnu.');
-      return;
-    }
-
-    const client = google.accounts.oauth2.initTokenClient({
-      client_id: clientId,
-      scope: 'https://www.googleapis.com/auth/calendar.readonly',
-      callback: (response: any) => {
-        if (response.error || !response.access_token) {
-          setError('Google-login blev ikke gennemført.');
-          return;
-        }
-
-        void loadEvents(response.access_token);
-      },
-    });
-
-    client.requestAccessToken();
   }
 
-  // Filtrér aftaler, som er afsluttet.
+  function signIn() {
+    window.location.href = `${API_BASE}/api/google/login`;
+  }
+
+  useEffect(() => {
+    void checkConnection();
+
+    const params = new URLSearchParams(window.location.search);
+
+    if (params.get('google') === 'connected') {
+      window.history.replaceState(
+        {},
+        '',
+        window.location.pathname
+      );
+    }
+  }, []);
+
   function isUpcoming(event: Event) {
     const start = event.start?.dateTime
       ? new Date(event.start.dateTime)
@@ -186,7 +127,12 @@ export default function GoogleCalendarCard() {
         ? new Date(`${event.end.date}T00:00:00`)
         : start;
 
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const today = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate()
+    );
+
     const limit = new Date(today);
     limit.setDate(limit.getDate() + 4);
 
@@ -194,147 +140,135 @@ export default function GoogleCalendarCard() {
   }
 
   const visibleEvents = events.filter(isUpcoming);
+
   function getEventDate(event: Event) {
-  const value = event.start?.dateTime ?? event.start?.date;
-  if (!value) return null;
-
-  return event.start?.dateTime
-    ? new Date(value)
-    : new Date(`${value}T00:00:00`);
-}
-
-const groupedEvents = visibleEvents.reduce<Record<string, Event[]>>(
-  (groups, event) => {
-    const date = getEventDate(event);
-    if (!date) return groups;
-
-    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    (groups[key] ??= []).push(event);
-    return groups;
-  },
-  {}
-);
-
-function isoWeek(date: Date) {
-  const value = new Date(Date.UTC(
-    date.getFullYear(), date.getMonth(), date.getDate()
-  ));
-
-  value.setUTCDate(value.getUTCDate() + 4 - (value.getUTCDay() || 7));
-
-  const yearStart = new Date(Date.UTC(value.getUTCFullYear(), 0, 1));
-
-  return Math.ceil(
-    (((value.getTime() - yearStart.getTime()) / 86400000) + 1) / 7
-  );
-}
-
-  function formatDate(event: Event) {
     const value = event.start?.dateTime ?? event.start?.date;
 
-    if (!value) return '';
+    if (!value) return null;
 
-    const date = event.start?.dateTime
+    return event.start?.dateTime
       ? new Date(value)
       : new Date(`${value}T00:00:00`);
-
-    const day = date.toLocaleDateString('da-DK', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'numeric',
-    });
-
-    if (!event.start?.dateTime) return day;
-
-    const time = date.toLocaleTimeString('da-DK', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-
-    return `${day} · ${time}`;
   }
 
-  function isToday(event: Event) {
-    const value = event.start?.dateTime ?? event.start?.date;
-    if (!value) return false;
+  const groupedEvents = visibleEvents.reduce<Record<string, Event[]>>(
+    (groups, event) => {
+      const date = getEventDate(event);
+      if (!date) return groups;
 
-    const date = new Date(
-      event.start?.dateTime ? value : `${value}T00:00:00`
+      const key = `${date.getFullYear()}-${String(
+        date.getMonth() + 1
+      ).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+      (groups[key] ??= []).push(event);
+      return groups;
+    },
+    {}
+  );
+
+  function isoWeek(date: Date) {
+    const value = new Date(
+      Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
     );
 
-    return date.toDateString() === now.toDateString();
+    value.setUTCDate(value.getUTCDate() + 4 - (value.getUTCDay() || 7));
+
+    const yearStart = new Date(
+      Date.UTC(value.getUTCFullYear(), 0, 1)
+    );
+
+    return Math.ceil(
+      (((value.getTime() - yearStart.getTime()) / 86400000) + 1) / 7
+    );
   }
 
   return (
     <article className="card">
-<div className="calendar-heading">
-  <h3>
-    <CalendarDays />
-    Kalender
-  </h3>
+      <div className="calendar-heading">
+        <h3>
+          <CalendarDays />
+          Kalender
+        </h3>
 
-  <button
-    className="calendar-refresh"
-    onClick={signIn}
-    disabled={!ready || loading}
-    aria-label="Opdater kalender"
-    title="Opdater kalender"
-  >
-    <RefreshCw size={15} className={loading ? 'spinning' : ''} />
-  </button>
-</div>
-
-{Object.entries(groupedEvents).map(([dayKey, dayEvents]) => {
-  const day = getEventDate(dayEvents[0]);
-  if (!day) return null;
-
-  const today = day.toDateString() === now.toDateString();
-
-  return (
-    <section
-      className={`calendar-day ${today ? 'calendar-day-today' : ''}`}
-      key={dayKey}
-    >
-      <div className="calendar-day-heading">
-        <strong>
-          {day.toLocaleDateString('da-DK', {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-          })}
-        </strong>
-        <span>UGE {isoWeek(day)}</span>
+        <button
+          className="calendar-refresh"
+          onClick={connected ? loadEvents : signIn}
+          disabled={loading}
+          aria-label={connected ? 'Opdater kalender' : 'Forbind Google Kalender'}
+          title={connected ? 'Opdater kalender' : 'Forbind Google Kalender'}
+        >
+          <RefreshCw
+            size={15}
+            className={loading ? 'spinning' : ''}
+          />
+        </button>
       </div>
 
-      {dayEvents.map((event) => (
-        <div
-          className={`event ${today ? '' : 'event-future'}`}
-          key={`${event.calendarName}-${event.id}`}
-        >
-          <b>
-            {event.start?.dateTime
-              ? new Date(event.start.dateTime).toLocaleTimeString(
-                  'da-DK',
-                  { hour: '2-digit', minute: '2-digit' }
-                )
-              : 'Hele dagen'}
-          </b>
-          <span>
-            {event.htmlLink ? (
-              <a href={event.htmlLink} target="_blank" rel="noreferrer">
-                {event.summary || 'Uden titel'}
-              </a>
-            ) : (
-              event.summary || 'Uden titel'
-            )}
-          </span>
+      {!connected && !loading && (
+        <div>
+          <p>Google Kalender er ikke forbundet.</p>
+          <button onClick={signIn}>
+            Forbind Google Kalender
+          </button>
         </div>
-      ))}
-    </section>
-  );
-})}
+      )}
 
-      {!visibleEvents.length && !loading && (
+      {Object.entries(groupedEvents).map(([dayKey, dayEvents]) => {
+        const day = getEventDate(dayEvents[0]);
+        if (!day) return null;
+
+        const today = day.toDateString() === now.toDateString();
+
+        return (
+          <section
+            className={`calendar-day ${today ? 'calendar-day-today' : ''}`}
+            key={dayKey}
+          >
+            <div className="calendar-day-heading">
+              <strong>
+                {day.toLocaleDateString('da-DK', {
+                  weekday: 'long',
+                  day: 'numeric',
+                  month: 'long',
+                })}
+              </strong>
+              <span>UGE {isoWeek(day)}</span>
+            </div>
+
+            {dayEvents.map((event) => (
+              <div
+                className={`event ${today ? '' : 'event-future'}`}
+                key={`${event.calendarName}-${event.id}`}
+              >
+                <b>
+                  {event.start?.dateTime
+                    ? new Date(event.start.dateTime).toLocaleTimeString(
+                        'da-DK',
+                        { hour: '2-digit', minute: '2-digit' }
+                      )
+                    : 'Hele dagen'}
+                </b>
+
+                <span>
+                  {event.htmlLink ? (
+                    <a
+                      href={event.htmlLink}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {event.summary || 'Uden titel'}
+                    </a>
+                  ) : (
+                    event.summary || 'Uden titel'
+                  )}
+                </span>
+              </div>
+            ))}
+          </section>
+        );
+      })}
+
+      {connected && !visibleEvents.length && !loading && (
         <p>Ingen kommende aftaler.</p>
       )}
 
