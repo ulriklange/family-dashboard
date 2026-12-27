@@ -98,10 +98,13 @@ export default function LeapmotorCard() {
           );
         }
 
-        throw new Error(
-          result.error || 'Kunne ikke starte synkroniseringen.'
-        );
-      }
+throw new Error(
+  [
+    result.error || 'Kunne ikke starte synkroniseringen.',
+    result.httpStatus ? `HTTP ${result.httpStatus}` : '',
+    result.details || '',
+  ].filter(Boolean).join(' – ')
+);
 
       setRefreshMessage('Henter nye bildata fra Leapmotor…');
 
