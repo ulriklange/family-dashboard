@@ -130,9 +130,16 @@ export default {
         state,
       });
 
-      return redirect(
-        `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
-      );
+if (url.searchParams.get("debug") === "1") {
+  return json({
+    client_id: params.get("client_id"),
+    redirect_uri: params.get("redirect_uri"),
+  }, request);
+}
+
+return redirect(
+  `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
+);
     }
 
     // GOOGLE OAUTH: Callback
