@@ -213,12 +213,16 @@ export default function GoogleCalendarCard() {
         </div>
       )}
 
-      {Object.entries(groupedEvents).map(([dayKey, dayEvents]) => {
+      {dayEntries.map(([dayKey, dayEvents], index) => {
         const day = getEventDate(dayEvents[0]);
         if (!day) return null;
 
         const today = day.toDateString() === now.toDateString();
+        const previousDay = index > 0 ? getEventDate(dayEntries[index - 1][1][0]) : null;
 
+        const showWeekNumber = !previousDay || isoWeek(previousDay) !== isoWeek(day);
+        const dayEntries = Object.entries(groupedEvents);
+      
         return (
           <section
             className={`calendar-day ${today ? 'calendar-day-today' : ''}`}
@@ -232,7 +236,7 @@ export default function GoogleCalendarCard() {
                   month: 'long',
                 })}
               </strong>
-              <span>UGE {isoWeek(day)}</span>
+              {showWeekNumber && <span>UGE {isoWeek(day)}</span>}
             </div>
 
             {dayEvents.map((event) => (
