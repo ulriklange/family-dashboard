@@ -288,6 +288,81 @@ return redirect(
         }, request, 401);
       }
     }
+    
+    // LEAPMOTOR: Trigger a fresh sync through GitHub Actions
+    if (
+      url.pathname === "/api/leapmotor/refresh" &&
+      request.method === "POST"
+    ) {
+      if (!allowedOrigins.includes(request.headers.get("Origin"))) {
+        return json({ error: "Origin not allowed" }, request, 403);
+      }
+
+      if (!env.GITHUB_ACTIONS_TOKEN) {
+        return json({
+          error: "GitHub Actions token is not configured",
+        }, request, 500);
+      }
+
+      // Prevent repeated refresh requests within 2 minutes
+      const lockKey = "leapmotor:refresh-lock";
+      const existingLock = await env.LEAPMOTOR_STATUS.get(lockKey);
+
+      if (existingLock) {
+        return json({
+          status: "already_requested",
+          message: "A refresh was recently requested",
+        }, request, 429);
+      }
+
+      await env.LEAPMOTOR_STATUS.put(
+        lockKey,
+        new Date().toISOString(),
+        { expirationTtl: 120 }
+      );
+
+      try {
+        const response = await fetch(
+          "https://api.github.com/repos/ulriklange/family-dashboard/actions/workflows/leapmotor-sync.yml/dispatches",
+          {
+            method: "POST",
+            headers: {
+              "Accept": "application/vnd.github+json",
+              "Authorization": `Bearer ${env.GITHUB_ACTIONS_TOKEN}`,
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "Family-Dashboard",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              ref: "main",
+            }),
+          }
+        );
+
+        if (!response.ok) {
+          const details = await response.text();
+          await env.LEAPMOTOR_STATUS.delete(lockKey);
+
+          return json({
+            error: "Could not start GitHub workflow",
+            details,
+            httpStatus: response.status,
+          }, request, 502);
+        }
+
+        return json({
+          status: "queued",
+          message: "Leapmotor sync started",
+        }, request, 202);
+
+      } catch (error) {
+        await env.LEAPMOTOR_STATUS.delete(lockKey);
+
+        return json({
+          error: String(error.message || error),
+        }, request, 502);
+      }
+    }
 
     // LEAPMOTOR: Receive vehicle data from GitHub Actions
     if (url.pathname === "/api/leapmotor/ingest" && request.method === "POST") {
