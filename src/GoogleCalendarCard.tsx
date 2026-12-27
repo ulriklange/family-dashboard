@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { CalendarDays, RefreshCw } from 'lucide-react';
 
@@ -182,6 +181,11 @@ export default function GoogleCalendarCard() {
     );
   }
 
+  // Sortér dagene kronologisk
+  const dayEntries = Object.entries(groupedEvents).sort(
+    ([a], [b]) => a.localeCompare(b)
+  );
+
   return (
     <article className="card">
       <div className="calendar-heading">
@@ -218,11 +222,17 @@ export default function GoogleCalendarCard() {
         if (!day) return null;
 
         const today = day.toDateString() === now.toDateString();
-        const previousDay = index > 0 ? getEventDate(dayEntries[index - 1][1][0]) : null;
 
-        const showWeekNumber = !previousDay || isoWeek(previousDay) !== isoWeek(day);
-        const dayEntries = Object.entries(groupedEvents);
-      
+        // Find den foregående viste dag
+        const previousDay =
+          index > 0
+            ? getEventDate(dayEntries[index - 1][1][0])
+            : null;
+
+        // Vis kun ugenummer ved første viste dag i hver uge
+        const showWeekNumber =
+          !previousDay || isoWeek(previousDay) !== isoWeek(day);
+
         return (
           <section
             className={`calendar-day ${today ? 'calendar-day-today' : ''}`}
@@ -236,7 +246,10 @@ export default function GoogleCalendarCard() {
                   month: 'long',
                 })}
               </strong>
-              {showWeekNumber && <span>UGE {isoWeek(day)}</span>}
+
+              {showWeekNumber && (
+                <span>UGE {isoWeek(day)}</span>
+              )}
             </div>
 
             {dayEvents.map((event) => (
