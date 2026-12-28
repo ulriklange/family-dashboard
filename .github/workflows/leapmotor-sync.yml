@@ -49,7 +49,7 @@ jobs:
           import sys
           import requests
 
-          from datetime import date, timedelta
+          from datetime import date, timedelta, datetime
           from zoneinfo import ZoneInfo
           from requests.adapters import HTTPAdapter
           from leapmotor_api import LeapmotorApiClient
@@ -98,9 +98,19 @@ jobs:
                   raise RuntimeError("No vehicles found")
 
               vehicle = vehicles[0]
-              print("VEHICLE_RIGHTS:", [f"{r.name}({int(r)})" for r in vehicle.rights])
-              print("VEHICLE_MODULE_RIGHTS:", [f"{r.name}({int(r)})" for r in vehicle.module_rights])
-              print("VEHICLE_ABILITIES:", [f"{a.name}({int(a)})" for a in vehicle.abilities])
+
+              print(
+                  "VEHICLE_RIGHTS:",
+                  [f"{r.name}({int(r)})" for r in vehicle.rights]
+              )
+              print(
+                  "VEHICLE_MODULE_RIGHTS:",
+                  [f"{r.name}({int(r)})" for r in vehicle.module_rights]
+              )
+              print(
+                  "VEHICLE_ABILITIES:",
+                  [f"{a.name}({int(a)})" for a in vehicle.abilities]
+              )
 
               print("Fetching vehicle status...")
               status = client.get_vehicle_status(vehicle)
@@ -126,43 +136,56 @@ jobs:
               if not isinstance(payload["isCharging"], bool):
                   raise RuntimeError("Invalid charging state")
 
+              # Ladehistorik er valgfri.
+              # Fejl her må ikke forhindre den almindelige bilsynkronisering.
               print("Fetching charging history...")
 
-              local_now = __import__("datetime").datetime.now(
-                  ZoneInfo("Europe/Copenhagen")
-              )
+              try:
+                  local_now = datetime.now(
+                      ZoneInfo("Europe/Copenhagen")
+                  )
 
-              today = local_now.date()
-              tz_offset = local_now.strftime("%z")
-              timezone_name = f"GMT{tz_offset[:3]}:{tz_offset[3:]}"
+                  today = local_now.date()
+                  tz_offset = local_now.strftime("%z")
+                  timezone_name = f"GMT{tz_offset[:3]}:{tz_offset[3:]}"
 
-              charge_history = client.get_charging_daily_detail(
-                  vehicle.vin,
-                  start_time=today - timedelta(days=7),
-                  end_time=today,
-                  timezone=timezone_name,
-                  page_num=1,
-                  page_size=50,
-              )
+                  charge_history = client.get_charging_daily_detail(
+                      vehicle.vin,
+                      start_time=today - timedelta(days=7),
+                      end_time=today,
+                      timezone=timezone_name,
+                      page_num=1,
+                      page_size=50,
+                  )
 
-              payload["chargingSessions"] = [
-                  {
-                      "startTs": record.start_ts,
-                      "endTs": record.end_ts,
-                      "start": record.start_datetime.isoformat(),
-                      "end": record.end_datetime.isoformat(),
-                      "chargeType": str(record.charge_type),
-                      "energyKwh": record.energy_kwh,
-                      "latitude": record.latitude,
-                      "longitude": record.longitude,
-                  }
-                  for record in charge_history.records
-              ]
+                  payload["chargingSessions"] = [
+                      {
+                          "startTs": record.start_ts,
+                          "endTs": record.end_ts,
+                          "start": record.start_datetime.isoformat(),
+                          "end": record.end_datetime.isoformat(),
+                          "chargeType": str(record.charge_type),
+                          "energyKwh": record.energy_kwh,
+                          "latitude": record.latitude,
+                          "longitude": record.longitude,
+                      }
+                      for record in charge_history.records
+                  ]
 
-              print(
-                  "CHARGING_SESSIONS:",
-                  len(payload["chargingSessions"])
-              )
+                  print(
+                      "CHARGING_SESSIONS:",
+                      len(payload["chargingSessions"])
+                  )
+
+              except Exception as exc:
+                  print(
+                      "CHARGING_HISTORY_FAILED:",
+                      type(exc).__name__,
+                      str(exc)
+                  )
+                  print(
+                      "Continuing without updating charging history."
+                  )
 
               print("Sending vehicle data to Family Dashboard...")
 
