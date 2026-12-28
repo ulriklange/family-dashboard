@@ -358,12 +358,18 @@ return redirect(
     }
 
 
-    // ELOVERBLIK: Retrieve current month's hourly consumption
+
+    // ELOVERBLIK: Retrieve and normalize current month's hourly consumption
     if (
       url.pathname === "/api/eloverblik/consumption" &&
       request.method === "GET"
     ) {
       try {
+        if (!env.EL_OVERBLIK_TOKEN) {
+          throw new Error("ElOverblik token is not configured");
+        }
+
+        // Get ElOverblik access token
         const tokenResponse = await fetch(
           "https://api.eloverblik.dk/customerapi/api/token",
           {
@@ -382,6 +388,7 @@ return redirect(
 
         const accessToken = tokenData.result;
 
+        // Find active metering point
         const pointsResponse = await fetch(
           "https://api.eloverblik.dk/customerapi/api/meteringpoints/meteringpoints?includeAll=false",
           {
@@ -404,6 +411,7 @@ return redirect(
           throw new Error("No active relation to electricity meter");
         }
 
+        // Current date in Danish time
         const today = new Intl.DateTimeFormat("en-CA", {
           timeZone: "Europe/Copenhagen",
           year: "numeric",
@@ -413,6 +421,7 @@ return redirect(
 
         const dateFrom = `${today.slice(0, 7)}-01`;
 
+        // Retrieve hourly consumption
         const consumptionResponse = await fetch(
           `https://api.eloverblik.dk/customerapi/api/meterdata/gettimeseries/${dateFrom}/${today}/Hour`,
           {
@@ -423,27 +432,141 @@ return redirect(
               "Content-Type": "application/json",
             },
             body: JSON.stringify({
-  meteringPoints: {
-    meteringPoint: [point.meteringPointId],
-  },
-}),
+              meteringPoints: {
+                meteringPoint: [point.meteringPointId],
+              },
+            }),
           }
         );
 
+        if (!consumptionResponse.ok) {
+          const errorText = await consumptionResponse.text();
+          throw new Error(
+            `ElOverblik HTTP ${consumptionResponse.status}: ${errorText}`
+          );
+        }
+
         const consumptionData = await consumptionResponse.json();
 
-if (!consumptionResponse.ok) {
-  const errorText = await consumptionResponse.text();
-  throw new Error(
-    `ElOverblik HTTP ${consumptionResponse.status}: ${errorText}`
-  );
-}
+        // Convert UTC timestamps to Danish local date and hour
+        const localDateTime = (date) => {
+          const parts = new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Europe/Copenhagen",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23",
+          }).formatToParts(date);
+
+          const values = Object.fromEntries(
+            parts.map(part => [part.type, part.value])
+          );
+
+          return {
+            date: `${values.year}-${values.month}-${values.day}`,
+            hour: `${values.hour}:${values.minute}`,
+          };
+        };
+
+        // Flatten Energinet's response into individual hours
+        const hours = [];
+        const documents = consumptionData.result || [];
+
+        for (const item of documents) {
+          const document = item.MyEnergyData_MarketDocument;
+
+          if (!document) continue;
+
+          for (const series of document.TimeSeries || []) {
+            for (const period of series.Period || []) {
+              const periodStart = new Date(
+                period.timeInterval.start
+              ).getTime();
+
+              for (const entry of period.Point || []) {
+                const position = Number(entry.position);
+                const kwh = Number(entry["out_Quantity.quantity"]);
+
+                if (
+                  !Number.isFinite(periodStart) ||
+                  !Number.isFinite(position) ||
+                  !Number.isFinite(kwh)
+                ) {
+                  continue;
+                }
+
+                const start = new Date(
+                  periodStart + (position - 1) * 60 * 60 * 1000
+                );
+
+                const end = new Date(
+                  start.getTime() + 60 * 60 * 1000
+                );
+
+                const local = localDateTime(start);
+
+                // Keep only measurements belonging to this month
+                if (local.date < dateFrom || local.date > today) {
+                  continue;
+                }
+
+                hours.push({
+                  timestamp: start.toISOString(),
+                  date: local.date,
+                  hour: local.hour,
+                  kwh,
+                  quality: entry["out_Quantity.quality"] || null,
+                });
+              }
+            }
+          }
+        }
+
+        hours.sort((a, b) =>
+          a.timestamp.localeCompare(b.timestamp)
+        );
+
+        // Calculate monthly and daily totals
+        const dailyTotals = {};
+
+        let totalKwh = 0;
+
+        for (const hour of hours) {
+          totalKwh += hour.kwh;
+
+          dailyTotals[hour.date] =
+            (dailyTotals[hour.date] || 0) + hour.kwh;
+        }
+
+        const daily = Object.entries(dailyTotals)
+          .map(([date, kwh]) => ({
+            date,
+            kwh: Number(kwh.toFixed(3)),
+          }))
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        const latestHour = hours[hours.length - 1];
+
+        const availableThrough = latestHour
+          ? new Date(
+              new Date(latestHour.timestamp).getTime() +
+              60 * 60 * 1000
+            ).toISOString()
+          : null;
 
         return json({
           connected: true,
+          meterCity: point.cityName || null,
           dateFrom,
           dateTo: today,
-          data: consumptionData.result,
+          availableThrough,
+          totalKwh: Number(totalKwh.toFixed(3)),
+          hourCount: hours.length,
+          daily,
+          hours,
+          updatedAt: new Date().toISOString(),
         }, request);
 
       } catch (error) {
