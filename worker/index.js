@@ -710,15 +710,66 @@ return redirect(
           JSON.stringify(status)
         );
 
+        // Save charging history separately from vehicle status.
+        let chargingSessionsReceived = 0;
+
+        if (Array.isArray(body.chargingSessions)) {
+          const sessions = body.chargingSessions
+            .filter((session) =>
+              session &&
+              typeof session.start === "string" &&
+              typeof session.end === "string" &&
+              typeof session.energyKwh === "number" &&
+              Number.isFinite(session.energyKwh) &&
+              session.energyKwh >= 0
+            )
+            .sort((a, b) => a.start.localeCompare(b.start));
+
+          chargingSessionsReceived = sessions.length;
+
+          await env.LEAPMOTOR_STATUS.put(
+            "charging-history",
+            JSON.stringify({
+              updatedAt: new Date().toISOString(),
+              sessions,
+            })
+          );
+        }
+
         return json({
           status: "ok",
           message: "Vehicle data saved",
+          chargingSessionsReceived,
         }, request);
       } catch {
         return json({ error: "Invalid request" }, request, 400);
       }
     }
 
+    // LEAPMOTOR: Return stored charging history
+    if (
+      url.pathname === "/api/leapmotor/charging-history" &&
+      request.method === "GET"
+    ) {
+      const stored = await env.LEAPMOTOR_STATUS.get("charging-history");
+
+      if (!stored) {
+        return json({
+          status: "waiting",
+          sessions: [],
+          message: "No charging history received yet",
+        }, request);
+      }
+
+      return new Response(stored, {
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+          ...getCorsHeaders(request),
+        },
+      });
+    }
+    
     // LEAPMOTOR: Return latest vehicle data
     if (url.pathname === "/api/leapmotor/status" && request.method === "GET") {
       const stored = await env.LEAPMOTOR_STATUS.get("latest");
