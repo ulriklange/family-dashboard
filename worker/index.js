@@ -785,8 +785,6 @@ return redirect(
     }
 
     // LEAPMOTOR: Return stored charging history
-
-    // LEAPMOTOR: Return stored charging history
     if (
       url.pathname === "/api/leapmotor/charging-history" &&
       request.method === "GET"
@@ -863,10 +861,14 @@ return redirect(
       return json({
         ...parsed,
         sessions,
+        diagnostics: {
+          homeLatConfigured: Boolean(env.HOME_LAT),
+          homeLonConfigured: Boolean(env.HOME_LON),
+          homeCoordinatesValid: hasHomeLocation,
+        },
       }, request);
     }
-
-    
+ 
     // LEAPMOTOR: Return latest vehicle data
     if (url.pathname === "/api/leapmotor/status" && request.method === "GET") {
       const stored = await env.LEAPMOTOR_STATUS.get("latest");
