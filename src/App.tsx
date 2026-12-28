@@ -1,16 +1,15 @@
-import { useEffect, useState, type JSX, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import {
   House,
-  Users,
   CheckSquare,
   Sun,
-  Cloud,
   Car,
   Music,
   SlidersHorizontal,
   Bell,
   Zap,
   ChevronDown,
+  GripVertical,
 } from 'lucide-react';
 import GoogleCalendarCard from './GoogleCalendarCard';
 import WeatherCard from './WeatherCard';
@@ -25,11 +24,11 @@ type Phase = 'morning' | 'day' | 'evening' | 'night';
 const LAT = 56.38;
 const LON = 10.5;
 
-const defaultCardOrder: Record<string, string[]> = {
-  family: ['calendar', 'reminders', 'tasks'],
-  everyday: ['dinner', 'weather', 'music'],
-  home: ['climate', 'energy', 'car'],
-};
+const defaultLayout = [
+  ['calendar', 'reminders', 'tasks'],
+  ['dinner', 'weather', 'music'],
+  ['climate', 'energy', 'car'],
+];
 
 const cardTitles: Record<string, string> = {
   calendar: 'Kalender',
@@ -42,6 +41,8 @@ const cardTitles: Record<string, string> = {
   energy: 'Forbrug',
   car: 'Leapmotor',
 };
+
+const allCardIds = Object.keys(cardTitles);
 
 // =====================================================
 // 2. SOLTIDER OG AUTOMATISK FARVETEMA
@@ -63,7 +64,7 @@ function solar(date: Date, rise: boolean) {
   const t = day + ((rise ? 6 : 18) - lng) / 24;
   const M = 0.9856 * t - 3.289;
 
-  let L =
+  const L =
     (
       M +
       1.916 * Math.sin((M * Math.PI) / 180) +
@@ -168,10 +169,6 @@ const initialTasks = [
   },
 ];
 
-// =====================================================
-// 4. HOVEDKOMPONENT
-// =====================================================
-
 function loadLocal<T>(key: string, fallback: T): T {
   try {
     const saved = localStorage.getItem(key);
@@ -181,12 +178,57 @@ function loadLocal<T>(key: string, fallback: T): T {
   }
 }
 
+// Henter den nye opsætning.
+// Hvis den ikke findes endnu, videreføres den gamle opsætning.
+
+function loadInitialLayout(): string[][] {
+  const saved = loadLocal<string[][] | null>(
+    'family-dashboard.layout',
+    null
+  );
+
+  if (saved && Array.isArray(saved) && saved.length === 3) {
+    const flattened = saved.flat();
+    const valid = allCardIds.filter((id) => flattened.includes(id));
+
+    const missing = allCardIds.filter((id) => !flattened.includes(id));
+
+    if (valid.length + missing.length === allCardIds.length) {
+      return [
+        ...saved.map((column) =>
+          column.filter((id) => allCardIds.includes(id))
+        ),
+        [],
+      ].slice(0, 3).map((column, index, columns) => {
+        if (index === 2) {
+          return [...column, ...missing];
+        }
+        return column;
+      });
+    }
+  }
+
+  const oldOrder = loadLocal<Record<string, string[]>>(
+    'family-dashboard.cardOrder',
+    {
+      family: defaultLayout[0],
+      everyday: defaultLayout[1],
+      home: defaultLayout[2],
+    }
+  );
+
+  return [
+    oldOrder.family ?? defaultLayout[0],
+    oldOrder.everyday ?? defaultLayout[1],
+    oldOrder.home ?? defaultLayout[2],
+  ];
+}
+
+// =====================================================
+// 4. HOVEDKOMPONENT
+// =====================================================
+
 export default function App() {
-
-  // ---------------------------------------------------
-  // 4.1 Tilstand og data
-  // ---------------------------------------------------
-
   const [now, setNow] = useState(new Date());
 
   const [tasks, setTasks] = useState(() =>
@@ -199,9 +241,15 @@ export default function App() {
     loadLocal('family-dashboard.hidden', [])
   );
 
-  const [cardOrder, setCardOrder] = useState<Record<string, string[]>>(
-    () => loadLocal('family-dashboard.cardOrder', defaultCardOrder)
+  const [layout, setLayout] = useState<string[][]>(
+    loadInitialLayout
   );
+
+  const [dragging, setDragging] = useState<string | null>(null);
+
+  const draggingRef = useRef<string | null>(null);
+
+  // Gem data lokalt
 
   useEffect(() => {
     localStorage.setItem(
@@ -219,14 +267,12 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem(
-      'family-dashboard.cardOrder',
-      JSON.stringify(cardOrder)
+      'family-dashboard.layout',
+      JSON.stringify(layout)
     );
-  }, [cardOrder]);
+  }, [layout]);
 
-  // ---------------------------------------------------
-  // 4.2 Ur og automatisk tema
-  // ---------------------------------------------------
+  // Ur
 
   useEffect(() => {
     const t = setInterval(
@@ -238,15 +284,12 @@ export default function App() {
   }, []);
 
   const phase = phaseNow(now);
-  const theme = phase;
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    document.documentElement.dataset.theme = phase;
+  }, [phase]);
 
-  // ---------------------------------------------------
-  // 4.3 Dato, tid og velkomst
-  // ---------------------------------------------------
+  // Dato og tid
 
   const date = now.toLocaleDateString('da-DK', {
     weekday: 'long',
@@ -269,14 +312,144 @@ export default function App() {
           : 'Godaften';
 
   const completed = tasks.filter((t) => t.done).length;
+  const taskProgress = tasks.length
+    ? Math.round((completed / tasks.length) * 100)
+    : 0;
 
-  // ---------------------------------------------------
-  // 4.4 Dashboard-kort
-  // ---------------------------------------------------
+  // ===================================================
+  // 5. DRAG AND DROP
+  // ===================================================
+
+  const startDrag = (
+    event: React.PointerEvent<HTMLButtonElement>,
+    cardId: string
+  ) => {
+    event.preventDefault();
+
+    draggingRef.current = cardId;
+    setDragging(cardId);
+  };
+
+  const stopDrag = () => {
+    draggingRef.current = null;
+    setDragging(null);
+  };
+
+  useEffect(() => {
+    if (!dragging) return;
+
+    const handlePointerUp = (event: PointerEvent) => {
+      const cardId = draggingRef.current;
+
+      if (!cardId) return;
+
+      const target = document.elementFromPoint(
+        event.clientX,
+        event.clientY
+      ) as HTMLElement | null;
+
+      const targetCard = target?.closest<HTMLElement>(
+        '[data-card-id]'
+      );
+
+      const targetColumn = target?.closest<HTMLElement>(
+        '[data-column-index]'
+      );
+
+      if (!targetCard && !targetColumn) {
+        stopDrag();
+        return;
+      }
+
+      const sourceColumnIndex = layout.findIndex((column) =>
+        column.includes(cardId)
+      );
+
+      if (sourceColumnIndex < 0) {
+        stopDrag();
+        return;
+      }
+
+      let destinationColumnIndex = targetColumn
+        ? Number(targetColumn.dataset.columnIndex)
+        : layout.findIndex((column) =>
+            column.includes(targetCard?.dataset.cardId ?? '')
+          );
+
+      if (
+        destinationColumnIndex < 0 ||
+        destinationColumnIndex > 2
+      ) {
+        stopDrag();
+        return;
+      }
+
+      const targetId = targetCard?.dataset.cardId;
+
+      if (targetId === cardId) {
+        stopDrag();
+        return;
+      }
+
+      setLayout((old) => {
+        const next = old.map((column) => [...column]);
+
+        const sourceIndex = next[sourceColumnIndex].indexOf(cardId);
+
+        if (sourceIndex < 0) return old;
+
+        next[sourceColumnIndex].splice(sourceIndex, 1);
+
+        const destination = next[destinationColumnIndex];
+
+        let insertIndex = destination.length;
+
+        if (targetId) {
+          const targetIndex = destination.indexOf(targetId);
+
+          if (targetIndex >= 0) {
+            const rect = targetCard!.getBoundingClientRect();
+            const after = event.clientY > rect.top + rect.height / 2;
+
+            insertIndex = targetIndex + (after ? 1 : 0);
+          }
+        }
+
+        if (
+          sourceColumnIndex === destinationColumnIndex &&
+          sourceIndex < insertIndex
+        ) {
+          insertIndex--;
+        }
+
+        destination.splice(
+          Math.max(0, Math.min(insertIndex, destination.length)),
+          0,
+          cardId
+        );
+
+        return next;
+      });
+
+      stopDrag();
+    };
+
+    const handlePointerCancel = () => stopDrag();
+
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerCancel);
+
+    return () => {
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerCancel);
+    };
+  }, [dragging, layout]);
+
+  // ===================================================
+  // 6. DASHBOARD-KORT
+  // ===================================================
 
   const cards: Record<string, JSX.Element> = {
-
-    // Familien
     calendar: <GoogleCalendarCard />,
 
     reminders: (
@@ -285,7 +458,6 @@ export default function App() {
           <span>Husk idrætstøj</span>
           <small>Livia</small>
         </div>
-
         <small>I morgen</small>
       </Card>
     ),
@@ -296,18 +468,11 @@ export default function App() {
           <small>
             {completed}/{tasks.length} udført
           </small>
-
-          <small>
-            {Math.round((completed / tasks.length) * 100)}%
-          </small>
+          <small>{taskProgress}%</small>
         </div>
 
         <div className="progress">
-          <i
-            style={{
-              width: `${(completed / tasks.length) * 100}%`,
-            }}
-          />
+          <i style={{ width: `${taskProgress}%` }} />
         </div>
 
         {tasks.map((t) => (
@@ -336,7 +501,6 @@ export default function App() {
       </Card>
     ),
 
-    // Hverdagen
     dinner: (
       <Card title="Aftensmad" icon={<Sun />}>
         <div className="spread">
@@ -357,7 +521,6 @@ export default function App() {
       </Card>
     ),
 
-    // Hjemmet
     climate: (
       <Card title="Indeklima" icon={<House />}>
         <div className="metrics">
@@ -398,83 +561,12 @@ export default function App() {
     car: <LeapmotorCard />,
   };
 
-  // ---------------------------------------------------
-  // 4.5 Faste dashboard-kolonner
-  // ---------------------------------------------------
-
-  const sections: Record<
-    string,
-    {
-      title: string;
-      icon: JSX.Element;
-      items: string[];
-    }
-  > = {
-
-    family: {
-      title: 'Familien',
-      icon: <Users />,
-      items: ['calendar', 'reminders', 'tasks'],
-    },
-
-    everyday: {
-      title: 'Hverdagen',
-      icon: <Sun />,
-      items: ['dinner', 'weather', 'music'],
-    },
-
-    home: {
-      title: 'Hjemmet',
-      icon: <House />,
-      items: ['climate', 'energy', 'car'],
-    },
-  };
-
-  // ---------------------------------------------------
-  // 4.6 Flyt kort inden for egen kolonne
-  // ---------------------------------------------------
-
-  const moveCard = (
-    sectionId: string,
-    cardId: string,
-    delta: number
-  ) => {
-    setCardOrder((old) => {
-      const items = [
-        ...(old[sectionId] ?? sections[sectionId].items),
-      ];
-
-      const currentIndex = items.indexOf(cardId);
-      const nextIndex = currentIndex + delta;
-
-      if (
-        currentIndex < 0 ||
-        nextIndex < 0 ||
-        nextIndex >= items.length
-      ) {
-        return old;
-      }
-
-      [items[currentIndex], items[nextIndex]] = [
-        items[nextIndex],
-        items[currentIndex],
-      ];
-
-      return {
-        ...old,
-        [sectionId]: items,
-      };
-    });
-  };
-
   // ===================================================
-  // 5. VISNING
+  // 7. VISNING
   // ===================================================
 
   return (
     <main className="app">
-
-      {/* Topbjælke */}
       <header>
         <div className="brand">
           <span className="brandmark">▦</span>
@@ -489,7 +581,6 @@ export default function App() {
         </div>
       </header>
 
-      {/* Navigation */}
       <nav>
         {[
           { label: 'Overblik', icon: <House size={15} /> },
@@ -511,11 +602,9 @@ export default function App() {
         ))}
       </nav>
 
-      {/* Velkomst */}
       <div className="welcome">
         <div>
           <h1>{greeting}</h1>
-
           <p>
             {date} · 2 aftaler · {tasks.length - completed} opgaver · 1 påmindelse
           </p>
@@ -531,67 +620,40 @@ export default function App() {
       </div>
 
       {/* Tilpasningspanel */}
+
       {editing && (
         <div className="editor">
           <b>Tilpas Overblik</b>
 
           <p>
-            Flyt kort op eller ned inden for deres egen kategori,
-            eller skjul kort. Kolonnerne kan ikke flyttes.
-            Ændringer gemmes lokalt i denne prototype.
+            Træk kategorierne rundt mellem kolonnerne.
+            Brug håndtaget på hvert kort. Du kan også skjule
+            kategorier, du ikke ønsker at se.
           </p>
 
-          {Object.entries(sections).map(([id, section]) => {
-            const items = cardOrder[id] ?? section.items;
+          {allCardIds.map((key) => (
+            <div className="editrow" key={key}>
+              <span>{cardTitles[key]}</span>
 
-            return (
-              <div key={id}>
-                <b>{section.title}</b>
-
-                {items.map((key, index) => (
-                  <div className="editrow" key={key}>
-                    <span>{cardTitles[key] ?? key}</span>
-
-                    <span>
-                      <button
-                        onClick={() => moveCard(id, key, -1)}
-                        disabled={index === 0}
-                        aria-label={`Flyt ${cardTitles[key] ?? key} op`}
-                      >
-                        ↑
-                      </button>
-
-                      <button
-                        onClick={() => moveCard(id, key, 1)}
-                        disabled={index === items.length - 1}
-                        aria-label={`Flyt ${cardTitles[key] ?? key} ned`}
-                      >
-                        ↓
-                      </button>
-
-                      <input
-                        type="checkbox"
-                        checked={!hidden.includes(key)}
-                        aria-label={`Vis ${cardTitles[key] ?? key}`}
-                        onChange={() =>
-                          setHidden((old) =>
-                            old.includes(key)
-                              ? old.filter((x) => x !== key)
-                              : [...old, key]
-                          )
-                        }
-                      />
-                    </span>
-                  </div>
-                ))}
-              </div>
-            );
-          })}
+              <input
+                type="checkbox"
+                checked={!hidden.includes(key)}
+                aria-label={`Vis ${cardTitles[key]}`}
+                onChange={() =>
+                  setHidden((old) =>
+                    old.includes(key)
+                      ? old.filter((x) => x !== key)
+                      : [...old, key]
+                  )
+                }
+              />
+            </div>
+          ))}
 
           <button
             className="secondary"
             onClick={() => {
-              setCardOrder(defaultCardOrder);
+              setLayout(defaultLayout.map((column) => [...column]));
               setHidden([]);
             }}
           >
@@ -600,19 +662,38 @@ export default function App() {
         </div>
       )}
 
-      {/* Dashboard-kolonner */}
-      <div className="columns">
-        {Object.entries(sections).map(([id, section]) => (
-          <section key={id}>
-            <h2>
-              {section.icon}
-              {section.title}
-            </h2>
+      {/* Tre frie kolonner */}
 
-            {(cardOrder[id] ?? section.items)
+      <div className="columns">
+        {layout.map((column, columnIndex) => (
+          <section
+            key={columnIndex}
+            data-column-index={columnIndex}
+            className="dashboard-column"
+          >
+            {column
               .filter((key) => !hidden.includes(key))
               .map((key) => (
-                <div key={key}>
+                <div
+                  key={key}
+                  data-card-id={key}
+                  className={`dashboard-card ${
+                    dragging === key ? 'is-dragging' : ''
+                  }`}
+                >
+                  {editing && (
+                    <button
+                      className="drag-handle"
+                      aria-label={`Flyt ${cardTitles[key]}`}
+                      title="Træk for at flytte"
+                      onPointerDown={(event) =>
+                        startDrag(event, key)
+                      }
+                    >
+                      <GripVertical size={18} />
+                    </button>
+                  )}
+
                   {cards[key]}
                 </div>
               ))}
@@ -620,17 +701,15 @@ export default function App() {
         ))}
       </div>
 
-      {/* Footer */}
       <footer>
         Prototype · eksempeldata · ingen aktive integrationer
       </footer>
-
     </main>
   );
 }
 
 // =====================================================
-// 6. GENBRUGELIGT KORT
+// 8. GENBRUGELIGT KORT
 // =====================================================
 
 function Card({
