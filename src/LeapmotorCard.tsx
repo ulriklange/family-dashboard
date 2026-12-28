@@ -1,6 +1,14 @@
 
 import { useEffect, useState } from 'react';
-import { Car, BatteryCharging, Gauge, RefreshCw } from 'lucide-react';
+import {
+  Car,
+  BatteryCharging,
+  Gauge,
+  RefreshCw,
+  Home,
+  Zap,
+  MapPin,
+} from 'lucide-react';
 
 type LeapmotorData = {
   updatedAt: string;
@@ -17,8 +25,24 @@ type LeapmotorData = {
   };
 };
 
+type ChargingSession = {
+  start: string;
+  end: string;
+  energyKwh: number;
+  chargeType: string;
+  location: 'home' | 'public' | 'unknown';
+};
+
+type ChargingHistory = {
+  updatedAt: string;
+  sessions: ChargingSession[];
+};
+
 const API_URL =
   'https://family-dashboard.ulrikh87.workers.dev/api/leapmotor/status';
+
+const HISTORY_URL =
+  'https://family-dashboard.ulrikh87.workers.dev/api/leapmotor/charging-history';
 
 const REFRESH_URL =
   'https://family-dashboard.ulrikh87.workers.dev/api/leapmotor/refresh';
@@ -39,15 +63,26 @@ function formatUpdatedAt(value: string) {
   });
 }
 
+function formatSessionDate(value: string) {
+  return new Date(value).toLocaleString('da-DK', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 function delay(ms: number) {
   return new Promise(resolve => window.setTimeout(resolve, ms));
 }
 
 export default function LeapmotorCard() {
   const [data, setData] = useState<LeapmotorData | null>(null);
+  const [history, setHistory] = useState<ChargingHistory | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [historyError, setHistoryError] = useState('');
   const [refreshMessage, setRefreshMessage] = useState('');
 
   async function fetchVehicleData() {
@@ -62,6 +97,18 @@ export default function LeapmotorCard() {
     return await response.json() as LeapmotorData;
   }
 
+  async function fetchChargingHistory() {
+    const response = await fetch(HISTORY_URL, {
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      throw new Error('Ladehistorikken kunne ikke hentes');
+    }
+
+    return await response.json() as ChargingHistory;
+  }
+
   async function loadData() {
     try {
       const result = await fetchVehicleData();
@@ -71,6 +118,16 @@ export default function LeapmotorCard() {
       setError('Kunne ikke hente bildata.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function loadChargingHistory() {
+    try {
+      const result = await fetchChargingHistory();
+      setHistory(result);
+      setHistoryError('');
+    } catch {
+      setHistoryError('Ladehistorikken kunne ikke hentes.');
     }
   }
 
@@ -109,7 +166,6 @@ export default function LeapmotorCard() {
 
       setRefreshMessage('Henter nye bildata fra Leapmotor…');
 
-      // Vent på at GitHub Actions gemmer en ny måling.
       for (let attempt = 0; attempt < 60; attempt++) {
         await delay(5000);
 
@@ -122,6 +178,7 @@ export default function LeapmotorCard() {
         ) {
           setData(latest);
           setError('');
+          await loadChargingHistory();
           setRefreshMessage('Bildata er opdateret.');
           return;
         }
@@ -144,15 +201,40 @@ export default function LeapmotorCard() {
 
   useEffect(() => {
     loadData();
+    loadChargingHistory();
 
     const timer = window.setInterval(() => {
       loadData();
+      loadChargingHistory();
     }, 5 * 60 * 1000);
 
     return () => {
       window.clearInterval(timer);
     };
   }, []);
+
+  const now = new Date();
+  const currentMonth = `${now.getFullYear()}-${String(
+    now.getMonth() + 1
+  ).padStart(2, '0')}`;
+
+  const monthlySessions = (history?.sessions ?? []).filter(
+    session => session.start.startsWith(currentMonth)
+  );
+
+  const homeKwh = monthlySessions
+    .filter(session => session.location === 'home')
+    .reduce((sum, session) => sum + session.energyKwh, 0);
+
+  const publicKwh = monthlySessions
+    .filter(session => session.location === 'public')
+    .reduce((sum, session) => sum + session.energyKwh, 0);
+
+  const totalKwh = homeKwh + publicKwh;
+
+  const recentSessions = [...(history?.sessions ?? [])]
+    .sort((a, b) => b.start.localeCompare(a.start))
+    .slice(0, 5);
 
   return (
     <article className="card leapmotor-card">
@@ -244,6 +326,95 @@ export default function LeapmotorCard() {
                 <b>{data.tires.rearRightBar.toFixed(2)} bar</b>
               </div>
             </div>
+          </div>
+
+          <div className="leapmotor-charging">
+            <strong>
+              Opladning i {now.toLocaleDateString('da-DK', {
+                month: 'long',
+              })}
+            </strong>
+
+            {historyError && <p>{historyError}</p>}
+
+            {!history && !historyError && (
+              <p>Henter ladehistorik…</p>
+            )}
+
+            {history && (
+              <>
+                <div className="leapmotor-charging-total">
+                  <strong>{formatNumber(totalKwh)} kWh</strong>
+                  <small>{monthlySessions.length} opladninger</small>
+                </div>
+
+                <div className="leapmotor-charging-split">
+                  <div>
+                    <span>
+                      <Home size={14} />
+                      Hjemme
+                    </span>
+                    <b>{formatNumber(homeKwh)} kWh</b>
+                  </div>
+
+                  <div>
+                    <span>
+                      <Zap size={14} />
+                      Offentligt
+                    </span>
+                    <b>{formatNumber(publicKwh)} kWh</b>
+                  </div>
+                </div>
+
+                <div className="leapmotor-charging-bar">
+                  <i
+                    style={{
+                      width: totalKwh > 0
+                        ? `${(homeKwh / totalKwh) * 100}%`
+                        : '0%',
+                    }}
+                  />
+                </div>
+
+                <div className="leapmotor-sessions-heading">
+                  Seneste opladninger
+                </div>
+
+                {recentSessions.length === 0 && (
+                  <p>Ingen opladninger registreret endnu.</p>
+                )}
+
+                {recentSessions.map((session, index) => (
+                  <div
+                    className="leapmotor-session"
+                    key={`${session.start}-${index}`}
+                  >
+                    <div className="leapmotor-session-info">
+                      <strong>{formatSessionDate(session.start)}</strong>
+                      <small>
+                        {session.location === 'home' && (
+                          <>
+                            <Home size={11} /> Hjemme
+                          </>
+                        )}
+                        {session.location === 'public' && (
+                          <>
+                            <MapPin size={11} /> Offentligt
+                          </>
+                        )}
+                        {session.location === 'unknown' && 'Ukendt placering'}
+                        {' · '}
+                        {session.chargeType === 'QUICK'
+                          ? 'Hurtigladning'
+                          : 'Normalladning'}
+                      </small>
+                    </div>
+
+                    <b>{formatNumber(session.energyKwh)} kWh</b>
+                  </div>
+                ))}
+              </>
+            )}
           </div>
 
           <div className="leapmotor-updated">
