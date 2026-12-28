@@ -98,6 +98,8 @@ jobs:
                   raise RuntimeError("No vehicles found")
 
               vehicle = vehicles[0]
+              print("VEHICLE_RIGHTS:", vehicle.right_list)
+              print("VEHICLE_MODULE_RIGHTS:", vehicle.module_rights)
 
               print("Fetching vehicle status...")
               status = client.get_vehicle_status(vehicle)
