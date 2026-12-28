@@ -861,11 +861,6 @@ return redirect(
       return json({
         ...parsed,
         sessions,
-        diagnostics: {
-          homeLatConfigured: Boolean(env.HOME_LAT),
-          homeLonConfigured: Boolean(env.HOME_LON),
-          homeCoordinatesValid: hasHomeLocation,
-        },
       }, request);
     }
  
