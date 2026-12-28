@@ -289,7 +289,6 @@ return redirect(
       }
     }
 
-
     // ELOVERBLIK: Test connection and find metering points
     if (
       url.pathname === "/api/eloverblik/test" &&
@@ -358,6 +357,95 @@ return redirect(
       }
     }
 
+
+    // ELOVERBLIK: Retrieve current month's hourly consumption
+    if (
+      url.pathname === "/api/eloverblik/consumption" &&
+      request.method === "GET"
+    ) {
+      try {
+        const tokenResponse = await fetch(
+          "https://api.eloverblik.dk/customerapi/api/token",
+          {
+            headers: {
+              Authorization: `Bearer ${env.EL_OVERBLIK_TOKEN}`,
+              "api-version": "1.0",
+            },
+          }
+        );
+
+        const tokenData = await tokenResponse.json();
+
+        if (!tokenResponse.ok || !tokenData.result) {
+          throw new Error("Could not obtain ElOverblik access token");
+        }
+
+        const accessToken = tokenData.result;
+
+        const pointsResponse = await fetch(
+          "https://api.eloverblik.dk/customerapi/api/meteringpoints/meteringpoints?includeAll=false",
+          {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              "api-version": "1.0",
+            },
+          }
+        );
+
+        const pointsData = await pointsResponse.json();
+
+        if (!pointsResponse.ok || !pointsData.result?.length) {
+          throw new Error("No linked electricity meter found");
+        }
+
+        const point = pointsData.result.find(p => p.hasRelation);
+
+        if (!point) {
+          throw new Error("No active relation to electricity meter");
+        }
+
+        const today = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Europe/Copenhagen",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date());
+
+        const dateFrom = `${today.slice(0, 7)}-01`;
+
+        const consumptionResponse = await fetch(
+          `https://api.eloverblik.dk/customerapi/api/meterdata/gettimeseries/${dateFrom}/${today}/Hour`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              "api-version": "1.0",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify([point.meteringPointId]),
+          }
+        );
+
+        const consumptionData = await consumptionResponse.json();
+
+        if (!consumptionResponse.ok) {
+          throw new Error("Could not retrieve consumption data");
+        }
+
+        return json({
+          connected: true,
+          dateFrom,
+          dateTo: today,
+          data: consumptionData.result,
+        }, request);
+
+      } catch (error) {
+        return json({
+          connected: false,
+          error: String(error.message || error),
+        }, request, 502);
+      }
+    }
     
     // LEAPMOTOR: Trigger a fresh sync through GitHub Actions
     if (
