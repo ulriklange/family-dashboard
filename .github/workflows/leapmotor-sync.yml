@@ -93,6 +93,13 @@ jobs:
               client.login()
 
               vehicles = client.get_vehicle_list()
+              print("VEHICLE_OWNERSHIP:", [
+              {
+               "vin": v.vin,
+               "is_shared": v.is_shared,
+              }
+              for v in vehicles
+              ])
 
               if not vehicles:
                   raise RuntimeError("No vehicles found")
