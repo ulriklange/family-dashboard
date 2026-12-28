@@ -50,6 +50,13 @@ function getDanishDate() {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
+function formatDate(value: string) {
+  return new Date(`${value}T12:00:00`).toLocaleDateString('da-DK', {
+    day: 'numeric',
+    month: 'long',
+  });
+}
+
 function formatUpdatedAt(value: string | null) {
   if (!value) return 'Afventer målerdata';
 
@@ -105,18 +112,37 @@ export default function EnergyCard() {
 
   const today = getDanishDate();
 
-  const todayHours = (data?.hours ?? [])
-    .filter(hour => hour.date === today)
-    .sort((a, b) => a.hour.localeCompare(b.hour));
+  // Find den seneste dato med faktiske timedata.
+  const availableDates = [...new Set(
+    (data?.hours ?? []).map(hour => hour.date)
+  )].sort();
 
-  const todayKwh = todayHours.reduce(
+  const latestDate = availableDates.at(-1) ?? null;
+
+  const latestHours = latestDate
+    ? (data?.hours ?? [])
+        .filter(hour => hour.date === latestDate)
+        .sort((a, b) => a.hour.localeCompare(b.hour))
+    : [];
+
+  const latestKwh = latestHours.reduce(
     (sum, hour) => sum + hour.kwh,
     0
   );
 
+  const latestDateLabel = latestDate
+    ? latestDate === today
+      ? 'I dag'
+      : latestDate === new Date(
+          new Date(`${today}T12:00:00`).getTime() - 86400000
+        ).toLocaleDateString('en-CA')
+        ? 'I går'
+        : formatDate(latestDate)
+    : 'Ingen data';
+
   const maxKwh = Math.max(
     0.1,
-    ...todayHours.map(hour => hour.kwh)
+    ...latestHours.map(hour => hour.kwh)
   );
 
   return (
@@ -151,22 +177,22 @@ export default function EnergyCard() {
             </div>
 
             <div>
-              <strong>{formatNumber(todayKwh)} kWh</strong>
-              <small>Forbrug i dag</small>
+              <strong>{formatNumber(latestKwh)} kWh</strong>
+              <small>Seneste døgn · {latestDateLabel}</small>
             </div>
           </div>
 
           <div className="energy-chart-heading">
             <span>
               <TrendingUp size={13} />
-              Timeforbrug i dag
+              Timeforbrug · {latestDateLabel}
             </span>
-            <small>{todayHours.length} timer</small>
+            <small>{latestHours.length} timer</small>
           </div>
 
-          {todayHours.length > 0 ? (
+          {latestHours.length > 0 ? (
             <div className="energy-hour-chart">
-              {todayHours.map(hour => {
+              {latestHours.map(hour => {
                 const height = Math.max(
                   3,
                   (hour.kwh / maxKwh) * 100
@@ -192,7 +218,7 @@ export default function EnergyCard() {
               })}
             </div>
           ) : (
-            <p>Der er endnu ikke modtaget timedata for i dag.</p>
+            <p>Der er endnu ikke modtaget timedata.</p>
           )}
 
           <div className="energy-updated">
