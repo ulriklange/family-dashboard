@@ -289,6 +289,93 @@ return redirect(
       }
     }
 
+    // ELPRIS: Retrieve hourly spot prices for DK1
+    if (
+      url.pathname === "/api/electricity/prices" &&
+      request.method === "GET"
+    ) {
+      try {
+        // Get today's date in Danish time
+        const today = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Europe/Copenhagen",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date());
+
+        // Calculate the day after tomorrow (API end date is exclusive)
+        const tomorrowDate = new Date(`${today}T12:00:00Z`);
+        tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 2);
+
+        const endDate = tomorrowDate.toISOString().slice(0, 10);
+
+        const params = new URLSearchParams({
+          start: today,
+          end: endDate,
+          filter: JSON.stringify({
+            PriceArea: ["DK1"],
+          }),
+          columns: "HourDK,HourUTC,PriceArea,SpotPriceDKK",
+          sort: "HourDK asc",
+          limit: "100",
+        });
+
+        const response = await fetch(
+          `https://api.energidataservice.dk/dataset/Elspotprices?${params}`
+        );
+
+        if (!response.ok) {
+          throw new Error(
+            `Energi Data Service HTTP ${response.status}`
+          );
+        }
+
+        const data = await response.json();
+
+        const prices = (data.records || [])
+          .filter(record =>
+            record &&
+            typeof record.HourDK === "string" &&
+            isNumber(record.SpotPriceDKK)
+          )
+          .map(record => ({
+            hour: record.HourDK,
+            hourUtc: record.HourUTC || null,
+            priceArea: record.PriceArea,
+            spotDkkPerMwh: record.SpotPriceDKK,
+            spotDkkPerKwh: Number(
+              (record.SpotPriceDKK / 1000).toFixed(5)
+            ),
+            spotOrePerKwh: Number(
+              (record.SpotPriceDKK / 10).toFixed(3)
+            ),
+          }))
+          .sort((a, b) => a.hour.localeCompare(b.hour));
+
+        if (prices.length === 0) {
+          throw new Error("No DK1 spot prices were returned");
+        }
+
+        return json({
+          connected: true,
+          priceArea: "DK1",
+          currency: "DKK",
+          unit: "DKK/kWh",
+          dateFrom: today,
+          dateTo: endDate,
+          count: prices.length,
+          prices,
+          updatedAt: new Date().toISOString(),
+        }, request);
+
+      } catch (error) {
+        return json({
+          connected: false,
+          error: String(error.message || error),
+        }, request, 502);
+      }
+    }
+    
     // ELOVERBLIK: Test connection and find metering points
     if (
       url.pathname === "/api/eloverblik/test" &&
