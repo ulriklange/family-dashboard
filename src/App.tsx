@@ -15,6 +15,7 @@ import {
 import GoogleCalendarCard from './GoogleCalendarCard';
 import WeatherCard from './WeatherCard';
 import LeapmotorCard from './LeapmotorCard';
+import EnergyCard from './EnergyCard';
 
 // =====================================================
 // 1. TYPER OG KONSTANTER
@@ -471,23 +472,7 @@ export default function App() {
       </Card>
     ),
 
-    energy: (
-      <Card title="Forbrug" icon={<Zap />}>
-        <div className="spread">
-          <span>El i dag</span>
-          <b>8,4 kWh</b>
-        </div>
-        <div className="spread">
-          <span>Fjernvarme</span>
-          <b>0,3 MWh</b>
-        </div>
-        <div className="spread">
-          <span>Vand denne måned</span>
-          <b>4,2 m³</b>
-        </div>
-        <small>Eksempeldata · ikke forbundet</small>
-      </Card>
-    ),
+    energy: <EnergyCard />,
 
     car: <LeapmotorCard />,
   };
