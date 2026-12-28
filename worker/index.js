@@ -422,15 +422,22 @@ return redirect(
               "api-version": "1.0",
               "Content-Type": "application/json",
             },
-            body: JSON.stringify([point.meteringPointId]),
+            body: JSON.stringify({
+  meteringPoints: {
+    meteringPoint: [point.meteringPointId],
+  },
+}),
           }
         );
 
         const consumptionData = await consumptionResponse.json();
 
-        if (!consumptionResponse.ok) {
-          throw new Error("Could not retrieve consumption data");
-        }
+if (!consumptionResponse.ok) {
+  const errorText = await consumptionResponse.text();
+  throw new Error(
+    `ElOverblik HTTP ${consumptionResponse.status}: ${errorText}`
+  );
+}
 
         return json({
           connected: true,
