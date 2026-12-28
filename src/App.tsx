@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import {
   House,
@@ -25,15 +26,14 @@ const LAT = 56.38;
 const LON = 10.5;
 
 const defaultLayout = [
-  ['calendar', 'reminders', 'tasks'],
+  ['calendar', 'things'],
   ['dinner', 'weather', 'music'],
   ['climate', 'energy', 'car'],
 ];
 
 const cardTitles: Record<string, string> = {
   calendar: 'Kalender',
-  reminders: 'Påmindelser',
-  tasks: 'Opgaver',
+  things: 'Husk & Gøremål',
   dinner: 'Aftensmad',
   weather: 'Vejr',
   music: 'Sonos',
@@ -51,11 +51,7 @@ const allCardIds = Object.keys(cardTitles);
 function solar(date: Date, rise: boolean) {
   const day = Math.floor(
     (
-      Date.UTC(
-        date.getFullYear(),
-        date.getMonth(),
-        date.getDate()
-      ) -
+      Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) -
       Date.UTC(date.getFullYear(), 0, 0)
     ) / 86400000
   );
@@ -74,15 +70,11 @@ function solar(date: Date, rise: boolean) {
     ) % 360;
 
   let ra =
-    (Math.atan(0.91764 * Math.tan((L * Math.PI) / 180)) *
-      180) /
+    (Math.atan(0.91764 * Math.tan((L * Math.PI) / 180)) * 180) /
     Math.PI;
 
   ra = (ra + 360) % 360;
-  ra +=
-    Math.floor(L / 90) * 90 -
-    Math.floor(ra / 90) * 90;
-
+  ra += Math.floor(L / 90) * 90 - Math.floor(ra / 90) * 90;
   ra /= 15;
 
   const sd = 0.39782 * Math.sin((L * Math.PI) / 180);
@@ -120,24 +112,15 @@ function phaseNow(now: Date): Phase {
 
   const n = now.getTime();
 
-  if (
-    n >= r.getTime() - 45 * 60000 &&
-    n < r.getTime() + 100 * 60000
-  ) {
+  if (n >= r.getTime() - 45 * 60000 && n < r.getTime() + 100 * 60000) {
     return 'morning';
   }
 
-  if (
-    n >= r.getTime() + 100 * 60000 &&
-    n < s.getTime() - 100 * 60000
-  ) {
+  if (n >= r.getTime() + 100 * 60000 && n < s.getTime() - 100 * 60000) {
     return 'day';
   }
 
-  if (
-    n >= s.getTime() - 100 * 60000 &&
-    n < s.getTime() + 60 * 60000
-  ) {
+  if (n >= s.getTime() - 100 * 60000 && n < s.getTime() + 60 * 60000) {
     return 'evening';
   }
 
@@ -149,24 +132,9 @@ function phaseNow(now: Date): Phase {
 // =====================================================
 
 const initialTasks = [
-  {
-    id: 1,
-    label: 'Sæt vask over',
-    owner: 'Fælles',
-    done: true,
-  },
-  {
-    id: 2,
-    label: 'Hent indkøb',
-    owner: 'Ulrik',
-    done: false,
-  },
-  {
-    id: 3,
-    label: 'Husk idrætstøj',
-    owner: 'Livia',
-    done: false,
-  },
+  { id: 1, label: 'Sæt vask over', owner: 'Fælles', done: true },
+  { id: 2, label: 'Hent indkøb', owner: 'Ulrik', done: false },
+  { id: 3, label: 'Husk idrætstøj', owner: 'Livia', done: false },
 ];
 
 function loadLocal<T>(key: string, fallback: T): T {
@@ -178,8 +146,36 @@ function loadLocal<T>(key: string, fallback: T): T {
   }
 }
 
-// Henter den nye opsætning.
-// Hvis den ikke findes endnu, videreføres den gamle opsætning.
+// Konverterer den gamle opsætning til den nye.
+// Påmindelser og Opgaver bliver samlet under "things".
+
+function normalizeLayout(columns: string[][]): string[][] {
+  const result = [[], [], []] as string[][];
+  const seen = new Set<string>();
+
+  columns.forEach((column, index) => {
+    column.forEach((oldId) => {
+      const id =
+        oldId === 'reminders' || oldId === 'tasks'
+          ? 'things'
+          : oldId;
+
+      if (allCardIds.includes(id) && !seen.has(id)) {
+        result[index].push(id);
+        seen.add(id);
+      }
+    });
+  });
+
+  // Nye eller manglende kategorier placeres i sidste kolonne.
+  allCardIds.forEach((id) => {
+    if (!seen.has(id)) {
+      result[2].push(id);
+    }
+  });
+
+  return result;
+}
 
 function loadInitialLayout(): string[][] {
   const saved = loadLocal<string[][] | null>(
@@ -188,24 +184,7 @@ function loadInitialLayout(): string[][] {
   );
 
   if (saved && Array.isArray(saved) && saved.length === 3) {
-    const flattened = saved.flat();
-    const valid = allCardIds.filter((id) => flattened.includes(id));
-
-    const missing = allCardIds.filter((id) => !flattened.includes(id));
-
-    if (valid.length + missing.length === allCardIds.length) {
-      return [
-        ...saved.map((column) =>
-          column.filter((id) => allCardIds.includes(id))
-        ),
-        [],
-      ].slice(0, 3).map((column, index, columns) => {
-        if (index === 2) {
-          return [...column, ...missing];
-        }
-        return column;
-      });
-    }
+    return normalizeLayout(saved);
   }
 
   const oldOrder = loadLocal<Record<string, string[]>>(
@@ -217,11 +196,11 @@ function loadInitialLayout(): string[][] {
     }
   );
 
-  return [
+  return normalizeLayout([
     oldOrder.family ?? defaultLayout[0],
     oldOrder.everyday ?? defaultLayout[1],
     oldOrder.home ?? defaultLayout[2],
-  ];
+  ]);
 }
 
 // =====================================================
@@ -241,45 +220,29 @@ export default function App() {
     loadLocal('family-dashboard.hidden', [])
   );
 
-  const [layout, setLayout] = useState<string[][]>(
-    loadInitialLayout
-  );
+  const [layout, setLayout] = useState<string[][]>(loadInitialLayout);
 
   const [dragging, setDragging] = useState<string | null>(null);
-
   const draggingRef = useRef<string | null>(null);
 
   // Gem data lokalt
 
   useEffect(() => {
-    localStorage.setItem(
-      'family-dashboard.tasks',
-      JSON.stringify(tasks)
-    );
+    localStorage.setItem('family-dashboard.tasks', JSON.stringify(tasks));
   }, [tasks]);
 
   useEffect(() => {
-    localStorage.setItem(
-      'family-dashboard.hidden',
-      JSON.stringify(hidden)
-    );
+    localStorage.setItem('family-dashboard.hidden', JSON.stringify(hidden));
   }, [hidden]);
 
   useEffect(() => {
-    localStorage.setItem(
-      'family-dashboard.layout',
-      JSON.stringify(layout)
-    );
+    localStorage.setItem('family-dashboard.layout', JSON.stringify(layout));
   }, [layout]);
 
   // Ur
 
   useEffect(() => {
-    const t = setInterval(
-      () => setNow(new Date()),
-      60000
-    );
-
+    const t = setInterval(() => setNow(new Date()), 60000);
     return () => clearInterval(t);
   }, []);
 
@@ -316,6 +279,8 @@ export default function App() {
     ? Math.round((completed / tasks.length) * 100)
     : 0;
 
+  const remaining = tasks.length - completed;
+
   // ===================================================
   // 5. DRAG AND DROP
   // ===================================================
@@ -325,7 +290,6 @@ export default function App() {
     cardId: string
   ) => {
     event.preventDefault();
-
     draggingRef.current = cardId;
     setDragging(cardId);
   };
@@ -340,7 +304,6 @@ export default function App() {
 
     const handlePointerUp = (event: PointerEvent) => {
       const cardId = draggingRef.current;
-
       if (!cardId) return;
 
       const target = document.elementFromPoint(
@@ -348,13 +311,8 @@ export default function App() {
         event.clientY
       ) as HTMLElement | null;
 
-      const targetCard = target?.closest<HTMLElement>(
-        '[data-card-id]'
-      );
-
-      const targetColumn = target?.closest<HTMLElement>(
-        '[data-column-index]'
-      );
+      const targetCard = target?.closest<HTMLElement>('[data-card-id]');
+      const targetColumn = target?.closest<HTMLElement>('[data-column-index]');
 
       if (!targetCard && !targetColumn) {
         stopDrag();
@@ -370,16 +328,13 @@ export default function App() {
         return;
       }
 
-      let destinationColumnIndex = targetColumn
+      const destinationColumnIndex = targetColumn
         ? Number(targetColumn.dataset.columnIndex)
         : layout.findIndex((column) =>
             column.includes(targetCard?.dataset.cardId ?? '')
           );
 
-      if (
-        destinationColumnIndex < 0 ||
-        destinationColumnIndex > 2
-      ) {
+      if (destinationColumnIndex < 0 || destinationColumnIndex > 2) {
         stopDrag();
         return;
       }
@@ -393,7 +348,6 @@ export default function App() {
 
       setLayout((old) => {
         const next = old.map((column) => [...column]);
-
         const sourceIndex = next[sourceColumnIndex].indexOf(cardId);
 
         if (sourceIndex < 0) return old;
@@ -401,7 +355,6 @@ export default function App() {
         next[sourceColumnIndex].splice(sourceIndex, 1);
 
         const destination = next[destinationColumnIndex];
-
         let insertIndex = destination.length;
 
         if (targetId) {
@@ -410,7 +363,6 @@ export default function App() {
           if (targetIndex >= 0) {
             const rect = targetCard!.getBoundingClientRect();
             const after = event.clientY > rect.top + rect.height / 2;
-
             insertIndex = targetIndex + (after ? 1 : 0);
           }
         }
@@ -452,22 +404,10 @@ export default function App() {
   const cards: Record<string, JSX.Element> = {
     calendar: <GoogleCalendarCard />,
 
-    reminders: (
-      <Card title="Påmindelser" icon={<Bell />}>
+    things: (
+      <Card title="Husk & Gøremål" icon={<CheckSquare />}>
         <div className="spread">
-          <span>Husk idrætstøj</span>
-          <small>Livia</small>
-        </div>
-        <small>I morgen</small>
-      </Card>
-    ),
-
-    tasks: (
-      <Card title="Opgaver" icon={<CheckSquare />}>
-        <div className="spread">
-          <small>
-            {completed}/{tasks.length} udført
-          </small>
+          <small>{completed}/{tasks.length} klaret</small>
           <small>{taskProgress}%</small>
         </div>
 
@@ -483,18 +423,13 @@ export default function App() {
               onChange={() =>
                 setTasks((old) =>
                   old.map((x) =>
-                    x.id === t.id
-                      ? { ...x, done: !x.done }
-                      : x
+                    x.id === t.id ? { ...x, done: !x.done } : x
                   )
                 )
               }
             />
 
-            <span className={t.done ? 'done' : ''}>
-              {t.label}
-            </span>
-
+            <span className={t.done ? 'done' : ''}>{t.label}</span>
             <small>{t.owner}</small>
           </label>
         ))}
@@ -528,7 +463,6 @@ export default function App() {
             <strong>21,5°</strong>
             <small>8 rum</small>
           </div>
-
           <div>
             <strong>4 tændt</strong>
             <small>af 12 lamper</small>
@@ -543,17 +477,14 @@ export default function App() {
           <span>El i dag</span>
           <b>8,4 kWh</b>
         </div>
-
         <div className="spread">
           <span>Fjernvarme</span>
           <b>0,3 MWh</b>
         </div>
-
         <div className="spread">
           <span>Vand denne måned</span>
           <b>4,2 m³</b>
         </div>
-
         <small>Eksempeldata · ikke forbundet</small>
       </Card>
     ),
@@ -588,13 +519,10 @@ export default function App() {
           { label: 'Hus', icon: <House size={15} /> },
           { label: 'Bil', icon: <Car size={15} /> },
           { label: 'Musik', icon: <Music size={15} /> },
-          { label: 'Opgaver', icon: <CheckSquare size={15} /> },
+          { label: 'Husk & Gøremål', icon: <CheckSquare size={15} /> },
           { label: 'Mere', icon: null },
         ].map((item, i) => (
-          <button
-            className={i === 0 ? 'active' : ''}
-            key={item.label}
-          >
+          <button className={i === 0 ? 'active' : ''} key={item.label}>
             {item.icon}
             {item.label}
             {i === 6 ? <ChevronDown size={12} /> : null}
@@ -606,7 +534,7 @@ export default function App() {
         <div>
           <h1>{greeting}</h1>
           <p>
-            {date} · 2 aftaler · {tasks.length - completed} opgaver · 1 påmindelse
+            {date} · {remaining} ting tilbage
           </p>
         </div>
 
@@ -634,7 +562,6 @@ export default function App() {
           {allCardIds.map((key) => (
             <div className="editrow" key={key}>
               <span>{cardTitles[key]}</span>
-
               <input
                 type="checkbox"
                 checked={!hidden.includes(key)}
@@ -686,9 +613,7 @@ export default function App() {
                       className="drag-handle"
                       aria-label={`Flyt ${cardTitles[key]}`}
                       title="Træk for at flytte"
-                      onPointerDown={(event) =>
-                        startDrag(event, key)
-                      }
+                      onPointerDown={(event) => startDrag(event, key)}
                     >
                       <GripVertical size={18} />
                     </button>
@@ -727,7 +652,6 @@ function Card({
         {icon}
         {title}
       </h3>
-
       {children}
     </article>
   );
