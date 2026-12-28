@@ -314,21 +314,21 @@ const cached = await cache.match(cacheKey);
 if (cached) {
   return json(await cached.json(), request);
 }        
-
+        const monthStart = `${today.slice(0, 7)}-01`;
         const endDate = new Date(`${today}T12:00:00Z`);
         endDate.setUTCDate(endDate.getUTCDate() + 2);
 
         const end = endDate.toISOString().slice(0, 10);
 
         const params = new URLSearchParams({
-          start: `${today}T00:00`,
+          start: `${monthStart}T00:00`,
           end: `${end}T00:00`,
           filter: JSON.stringify({
             PriceArea: ["DK1"],
           }),
           columns: "TimeDK,TimeUTC,PriceArea,DayAheadPriceDKK",
           sort: "TimeUTC asc",
-          limit: "300",
+          limit: "4000",
         });
 
         const response = await fetch(
@@ -488,7 +488,7 @@ const result = {
     cleverPowerMarkup: 0,
   },
 
-  dateFrom: today,
+  dateFrom: monthStart,
   dateTo: end,
   count: prices.length,
   prices,
