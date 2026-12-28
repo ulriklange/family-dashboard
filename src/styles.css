@@ -840,3 +840,123 @@ footer {
   font-size: 10px;
   color: var(--muted);
 }
+
+
+/* Ladehistorik */
+.leapmotor-charging {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.leapmotor-charging > strong {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 10px;
+  text-transform: capitalize;
+}
+
+.leapmotor-charging-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.leapmotor-charging-total strong {
+  font-size: 23px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.leapmotor-charging-total small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.leapmotor-charging-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.leapmotor-charging-split > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px;
+  background: var(--surface2);
+  border-radius: 7px;
+  min-width: 0;
+}
+
+.leapmotor-charging-split span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.leapmotor-charging-split b {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.leapmotor-charging-bar {
+  height: 6px;
+  margin: 10px 0 16px;
+  background: var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.leapmotor-charging-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 10px;
+}
+
+.leapmotor-sessions-heading {
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.leapmotor-session {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.leapmotor-session-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.leapmotor-session-info strong {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.leapmotor-session-info small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.leapmotor-session > b {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
