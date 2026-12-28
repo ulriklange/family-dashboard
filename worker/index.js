@@ -289,13 +289,13 @@ return redirect(
       }
     }
 
+
     // ELPRIS: Retrieve hourly spot prices for DK1
     if (
       url.pathname === "/api/electricity/prices" &&
       request.method === "GET"
     ) {
       try {
-        // Get today's date in Danish time
         const today = new Intl.DateTimeFormat("en-CA", {
           timeZone: "Europe/Copenhagen",
           year: "numeric",
@@ -303,25 +303,24 @@ return redirect(
           day: "2-digit",
         }).format(new Date());
 
-        // Calculate the day after tomorrow (API end date is exclusive)
-        const tomorrowDate = new Date(`${today}T12:00:00Z`);
-        tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 2);
+        const endDate = new Date(`${today}T12:00:00Z`);
+        endDate.setUTCDate(endDate.getUTCDate() + 2);
 
-        const endDate = tomorrowDate.toISOString().slice(0, 10);
+        const end = endDate.toISOString().slice(0, 10);
 
         const params = new URLSearchParams({
-          start: today,
-          end: endDate,
+          start: `${today}T00:00`,
+          end: `${end}T00:00`,
           filter: JSON.stringify({
             PriceArea: ["DK1"],
           }),
-          columns: "HourDK,HourUTC,PriceArea,SpotPriceDKK",
-          sort: "HourDK asc",
-          limit: "100",
+          columns: "TimeDK,TimeUTC,PriceArea,DayAheadPriceDKK",
+          sort: "TimeUTC asc",
+          limit: "300",
         });
 
         const response = await fetch(
-          `https://api.energidataservice.dk/dataset/Elspotprices?${params}`
+          `https://api.energidataservice.dk/dataset/DayAheadPrices?${params}`
         );
 
         if (!response.ok) {
@@ -332,28 +331,51 @@ return redirect(
 
         const data = await response.json();
 
-        const prices = (data.records || [])
+        const quarters = (data.records || [])
           .filter(record =>
             record &&
-            typeof record.HourDK === "string" &&
-            isNumber(record.SpotPriceDKK)
-          )
-          .map(record => ({
-            hour: record.HourDK,
-            hourUtc: record.HourUTC || null,
-            priceArea: record.PriceArea,
-            spotDkkPerMwh: record.SpotPriceDKK,
-            spotDkkPerKwh: Number(
-              (record.SpotPriceDKK / 1000).toFixed(5)
-            ),
-            spotOrePerKwh: Number(
-              (record.SpotPriceDKK / 10).toFixed(3)
-            ),
-          }))
+            typeof record.TimeDK === "string" &&
+            isNumber(record.DayAheadPriceDKK)
+          );
+
+        // Group the 15-minute prices into hourly averages.
+        const hourlyGroups = new Map();
+
+        for (const record of quarters) {
+          const hour = record.TimeDK.slice(0, 13);
+
+          if (!hourlyGroups.has(hour)) {
+            hourlyGroups.set(hour, []);
+          }
+
+          hourlyGroups.get(hour).push(record.DayAheadPriceDKK);
+        }
+
+        const prices = Array.from(hourlyGroups.entries())
+          .map(([hour, values]) => {
+            const averageMwh =
+              values.reduce((sum, value) => sum + value, 0) /
+              values.length;
+
+            return {
+              hour,
+              priceArea: "DK1",
+              quarterCount: values.length,
+              spotDkkPerMwh: Number(averageMwh.toFixed(3)),
+              spotDkkPerKwh: Number(
+                (averageMwh / 1000).toFixed(5)
+              ),
+              spotOrePerKwh: Number(
+                (averageMwh / 10).toFixed(3)
+              ),
+            };
+          })
           .sort((a, b) => a.hour.localeCompare(b.hour));
 
         if (prices.length === 0) {
-          throw new Error("No DK1 spot prices were returned");
+          throw new Error(
+            `No DK1 prices returned. API records: ${data.total ?? 0}`
+          );
         }
 
         return json({
@@ -361,8 +383,10 @@ return redirect(
           priceArea: "DK1",
           currency: "DKK",
           unit: "DKK/kWh",
+          source: "Energinet DayAheadPrices",
+          resolution: "hourly average of 15-minute prices",
           dateFrom: today,
-          dateTo: endDate,
+          dateTo: end,
           count: prices.length,
           prices,
           updatedAt: new Date().toISOString(),
@@ -375,6 +399,7 @@ return redirect(
         }, request, 502);
       }
     }
+
     
     // ELOVERBLIK: Test connection and find metering points
     if (
