@@ -135,10 +135,11 @@ jobs:
 
               charge_history = client.get_charging_daily_detail(
                   vehicle.vin,
-                  start_time=today - timedelta(days=90),
+                  start_time=today - timedelta(days=7),
                   end_time=today,
                   timezone=timezone_name,
-                  page_size=100,
+                  page_num=1,
+                  page_size=50,
               )
 
               payload["chargingSessions"] = [
