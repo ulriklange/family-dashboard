@@ -49,6 +49,8 @@ jobs:
           import sys
           import requests
 
+          from datetime import date, timedelta
+          from zoneinfo import ZoneInfo
           from requests.adapters import HTTPAdapter
           from leapmotor_api import LeapmotorApiClient
 
@@ -95,8 +97,10 @@ jobs:
               if not vehicles:
                   raise RuntimeError("No vehicles found")
 
+              vehicle = vehicles[0]
+
               print("Fetching vehicle status...")
-              status = client.get_vehicle_status(vehicles[0])
+              status = client.get_vehicle_status(vehicle)
 
               payload = {
                   "soc": status.battery.soc,
@@ -119,6 +123,43 @@ jobs:
               if not isinstance(payload["isCharging"], bool):
                   raise RuntimeError("Invalid charging state")
 
+              print("Fetching charging history...")
+
+              local_now = __import__("datetime").datetime.now(
+                  ZoneInfo("Europe/Copenhagen")
+              )
+
+              today = local_now.date()
+              tz_offset = local_now.strftime("%z")
+              timezone_name = f"GMT{tz_offset[:3]}:{tz_offset[3:]}"
+
+              charge_history = client.get_charging_daily_detail(
+                  vehicle.vin,
+                  start_time=today - timedelta(days=90),
+                  end_time=today,
+                  timezone=timezone_name,
+                  page_size=100,
+              )
+
+              payload["chargingSessions"] = [
+                  {
+                      "startTs": record.start_ts,
+                      "endTs": record.end_ts,
+                      "start": record.start_datetime.isoformat(),
+                      "end": record.end_datetime.isoformat(),
+                      "chargeType": str(record.charge_type),
+                      "energyKwh": record.energy_kwh,
+                      "latitude": record.latitude,
+                      "longitude": record.longitude,
+                  }
+                  for record in charge_history.records
+              ]
+
+              print(
+                  "CHARGING_SESSIONS:",
+                  len(payload["chargingSessions"])
+              )
+
               print("Sending vehicle data to Family Dashboard...")
 
               response = requests.post(
@@ -131,16 +172,16 @@ jobs:
               )
 
               print("HTTP_STATUS:", response.status_code)
-              
+
               if response.status_code >= 400:
                   print("SERVER_RESPONSE:", response.text)
                   raise RuntimeError("Cloudflare rejected vehicle data")
-              
+
               print("SERVER_RESPONSE:", response.text)
               print("VEHICLE_SYNC_SUCCESS")
-          
+
           except Exception as exc:
-              print("VEHICLE_SYNC_FAILED:", type(exc).__name__)
+              print("VEHICLE_SYNC_FAILED:", type(exc).__name__, str(exc))
               sys.exit(1)
 
           finally:
