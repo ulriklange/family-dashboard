@@ -338,7 +338,7 @@ return redirect(
             isNumber(record.DayAheadPriceDKK)
           );
 
-        // Group the 15-minute prices into hourly averages.
+        // Group 15-minute prices into hourly averages.
         const hourlyGroups = new Map();
 
         for (const record of quarters) {
@@ -353,20 +353,101 @@ return redirect(
 
         const prices = Array.from(hourlyGroups.entries())
           .map(([hour, values]) => {
-            const averageMwh =
+            const year = Number(hour.slice(0, 4));
+            const hourOfDay = Number(hour.slice(11, 13));
+
+            // KONSTANT Net C tariffs, including VAT.
+            // These are the effective tariffs after the
+            // applicable KONSTANT tariff discount.
+            let konstantOreInclVat;
+
+            if (year === 2026) {
+              if (hourOfDay < 6) {
+                konstantOreInclVat = 6.18;
+              } else if (hourOfDay < 17) {
+                konstantOreInclVat = 18.55;
+              } else if (hourOfDay < 21) {
+                konstantOreInclVat = 55.66;
+              } else {
+                konstantOreInclVat = 18.55;
+              }
+            } else if (year === 2027) {
+              if (hourOfDay < 6) {
+                konstantOreInclVat = 6.33;
+              } else if (hourOfDay < 17) {
+                konstantOreInclVat = 18.99;
+              } else if (hourOfDay < 21) {
+                konstantOreInclVat = 56.99;
+              } else {
+                konstantOreInclVat = 18.99;
+              }
+            } else {
+              throw new Error(
+                `Missing KONSTANT tariff for year ${year}`
+              );
+            }
+
+            // Energinet tariffs, excl. VAT.
+            const energinetOreExclVat =
+              year === 2026 ? 11.5 : 10.5;
+
+            // Electricity tax, excl. VAT.
+            const electricityTaxOreExclVat = 0.8;
+
+            // Average spot price in DKK/MWh.
+            const spotDkkPerMwh =
               values.reduce((sum, value) => sum + value, 0) /
               values.length;
+
+            // Convert spot price to DKK/kWh.
+            const spotDkkPerKwh = spotDkkPerMwh / 1000;
+
+            // Convert KONSTANT tariff from incl. VAT to excl. VAT.
+            const konstantOreExclVat =
+              konstantOreInclVat / 1.25;
+
+            // Total variable price, excl. VAT.
+            const totalOreExclVat =
+              spotDkkPerKwh * 100 +
+              konstantOreExclVat +
+              energinetOreExclVat +
+              electricityTaxOreExclVat;
+
+            // Total variable price, incl. VAT.
+            const totalOreInclVat = totalOreExclVat * 1.25;
 
             return {
               hour,
               priceArea: "DK1",
               quarterCount: values.length,
-              spotDkkPerMwh: Number(averageMwh.toFixed(3)),
-              spotDkkPerKwh: Number(
-                (averageMwh / 1000).toFixed(5)
-              ),
+
+              spotDkkPerMwh: Number(spotDkkPerMwh.toFixed(3)),
               spotOrePerKwh: Number(
-                (averageMwh / 10).toFixed(3)
+                (spotDkkPerKwh * 100).toFixed(3)
+              ),
+
+              konstantOrePerKwh: Number(
+                konstantOreInclVat.toFixed(3)
+              ),
+
+              energinetOrePerKwh: Number(
+                (energinetOreExclVat * 1.25).toFixed(3)
+              ),
+
+              electricityTaxOrePerKwh: Number(
+                (electricityTaxOreExclVat * 1.25).toFixed(3)
+              ),
+
+              totalOrePerKwhExclVat: Number(
+                totalOreExclVat.toFixed(3)
+              ),
+
+              totalOrePerKwh: Number(
+                totalOreInclVat.toFixed(3)
+              ),
+
+              totalDkkPerKwh: Number(
+                (totalOreInclVat / 100).toFixed(5)
               ),
             };
           })
@@ -384,7 +465,17 @@ return redirect(
           currency: "DKK",
           unit: "DKK/kWh",
           source: "Energinet DayAheadPrices",
-          resolution: "hourly average of 15-minute prices",
+
+          calculation: {
+            spotPrice: "Nord Pool day-ahead price",
+            konstant: "KONSTANT Net C effective tariff",
+            energinet: "Energinet system and grid tariffs",
+            electricityTax: "Electricity tax",
+            vat: 25,
+            subscriptionsIncluded: false,
+            cleverPowerMarkup: 0,
+          },
+
           dateFrom: today,
           dateTo: end,
           count: prices.length,
@@ -468,8 +559,6 @@ return redirect(
         }, request, 502);
       }
     }
-
-
 
     // ELOVERBLIK: Retrieve and normalize current month's hourly consumption
     if (
