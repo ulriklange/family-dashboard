@@ -303,6 +303,18 @@ return redirect(
           day: "2-digit",
         }).format(new Date());
 
+// Cache successful price data for 15 minutes
+const cache = caches.default;
+const cacheKey = new Request(
+  `${url.origin}/__cache/electricity-prices-dk1/${today}`
+);
+
+const cached = await cache.match(cacheKey);
+
+if (cached) {
+  return json(await cached.json(), request);
+}        
+
         const endDate = new Date(`${today}T12:00:00Z`);
         endDate.setUTCDate(endDate.getUTCDate() + 2);
 
@@ -459,29 +471,42 @@ return redirect(
           );
         }
 
-        return json({
-          connected: true,
-          priceArea: "DK1",
-          currency: "DKK",
-          unit: "DKK/kWh",
-          source: "Energinet DayAheadPrices",
+const result = {
+  connected: true,
+  priceArea: "DK1",
+  currency: "DKK",
+  unit: "DKK/kWh",
+  source: "Energinet DayAheadPrices",
 
-          calculation: {
-            spotPrice: "Nord Pool day-ahead price",
-            konstant: "KONSTANT Net C effective tariff",
-            energinet: "Energinet system and grid tariffs",
-            electricityTax: "Electricity tax",
-            vat: 25,
-            subscriptionsIncluded: false,
-            cleverPowerMarkup: 0,
-          },
+  calculation: {
+    spotPrice: "Nord Pool day-ahead price",
+    konstant: "KONSTANT Net C effective tariff",
+    energinet: "Energinet system and grid tariffs",
+    electricityTax: "Electricity tax",
+    vat: 25,
+    subscriptionsIncluded: false,
+    cleverPowerMarkup: 0,
+  },
 
-          dateFrom: today,
-          dateTo: end,
-          count: prices.length,
-          prices,
-          updatedAt: new Date().toISOString(),
-        }, request);
+  dateFrom: today,
+  dateTo: end,
+  count: prices.length,
+  prices,
+  updatedAt: new Date().toISOString(),
+};
+
+// Store result in Cloudflare cache for 15 minutes
+await cache.put(
+  cacheKey,
+  new Response(JSON.stringify(result), {
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "public, max-age=900",
+    },
+  })
+);
+
+return json(result, request);
 
       } catch (error) {
         return json({
