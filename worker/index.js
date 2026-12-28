@@ -288,6 +288,76 @@ return redirect(
         }, request, 401);
       }
     }
+
+
+    // ELOVERBLIK: Test connection and find metering points
+    if (
+      url.pathname === "/api/eloverblik/test" &&
+      request.method === "GET"
+    ) {
+      if (!env.EL_OVERBLIK_TOKEN) {
+        return json({
+          connected: false,
+          error: "ElOverblik token is not configured",
+        }, request, 500);
+      }
+
+      try {
+        const tokenResponse = await fetch(
+          "https://api.eloverblik.dk/customerapi/api/token",
+          {
+            headers: {
+              Authorization: `Bearer ${env.EL_OVERBLIK_TOKEN}`,
+              "api-version": "1.0",
+            },
+          }
+        );
+
+        const tokenData = await tokenResponse.json();
+
+        if (!tokenResponse.ok || !tokenData.result) {
+          return json({
+            connected: false,
+            error: "Could not obtain ElOverblik access token",
+          }, request, 401);
+        }
+
+        const pointsResponse = await fetch(
+          "https://api.eloverblik.dk/customerapi/api/meteringpoints/meteringpoints?includeAll=true",
+          {
+            headers: {
+              Authorization: `Bearer ${tokenData.result}`,
+              "api-version": "1.0",
+            },
+          }
+        );
+
+        const pointsData = await pointsResponse.json();
+
+        if (!pointsResponse.ok) {
+          throw new Error("Could not retrieve metering points");
+        }
+
+        const points = pointsData.result || [];
+
+        return json({
+          connected: true,
+          meteringPointCount: points.length,
+          points: points.map(point => ({
+            hasRelation: point.hasRelation,
+            city: point.cityName,
+            postcode: point.postcode,
+          })),
+        }, request);
+
+      } catch (error) {
+        return json({
+          connected: false,
+          error: String(error.message || error),
+        }, request, 502);
+      }
+    }
+
     
     // LEAPMOTOR: Trigger a fresh sync through GitHub Actions
     if (
