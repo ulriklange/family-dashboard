@@ -785,6 +785,8 @@ return redirect(
     }
 
     // LEAPMOTOR: Return stored charging history
+
+    // LEAPMOTOR: Return stored charging history
     if (
       url.pathname === "/api/leapmotor/charging-history" &&
       request.method === "GET"
@@ -799,14 +801,71 @@ return redirect(
         }, request);
       }
 
-      return new Response(stored, {
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": "no-store",
-          ...getCorsHeaders(request),
-        },
+      const parsed = JSON.parse(stored);
+
+      const homeLat = Number(env.HOME_LAT);
+      const homeLon = Number(env.HOME_LON);
+
+      const hasHomeLocation =
+        env.HOME_LAT &&
+        env.HOME_LON &&
+        Number.isFinite(homeLat) &&
+        Number.isFinite(homeLon);
+
+      const toRadians = (value) => value * Math.PI / 180;
+
+      const sessions = (
+        Array.isArray(parsed.sessions) ? parsed.sessions : []
+      ).map((session) => {
+        let location = "unknown";
+
+        const hasCoordinates =
+          session.latitude !== null &&
+          session.latitude !== undefined &&
+          session.latitude !== "" &&
+          session.longitude !== null &&
+          session.longitude !== undefined &&
+          session.longitude !== "";
+
+        const lat = Number(session.latitude);
+        const lon = Number(session.longitude);
+
+        if (
+          hasHomeLocation &&
+          hasCoordinates &&
+          Number.isFinite(lat) &&
+          Number.isFinite(lon)
+        ) {
+          const dLat = toRadians(lat - homeLat);
+          const dLon = toRadians(lon - homeLon);
+
+          const a =
+            Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRadians(homeLat)) *
+            Math.cos(toRadians(lat)) *
+            Math.sin(dLon / 2) ** 2;
+
+          const distance =
+            6371000 * 2 * Math.atan2(
+              Math.sqrt(a),
+              Math.sqrt(1 - a)
+            );
+
+          location = distance <= 200 ? "home" : "public";
+        }
+
+        return {
+          ...session,
+          location,
+        };
       });
+
+      return json({
+        ...parsed,
+        sessions,
+      }, request);
     }
+
     
     // LEAPMOTOR: Return latest vehicle data
     if (url.pathname === "/api/leapmotor/status" && request.method === "GET") {
