@@ -711,10 +711,12 @@ return redirect(
         );
 
         // Save charging history separately from vehicle status.
+        // Merge charging history instead of replacing it.
         let chargingSessionsReceived = 0;
+        let chargingSessionsStored = 0;
 
         if (Array.isArray(body.chargingSessions)) {
-          const sessions = body.chargingSessions
+          const incomingSessions = body.chargingSessions
             .filter((session) =>
               session &&
               typeof session.start === "string" &&
@@ -722,10 +724,45 @@ return redirect(
               typeof session.energyKwh === "number" &&
               Number.isFinite(session.energyKwh) &&
               session.energyKwh >= 0
-            )
+            );
+
+          chargingSessionsReceived = incomingSessions.length;
+
+          // Load previously stored sessions.
+          const previousData = await env.LEAPMOTOR_STATUS.get(
+            "charging-history"
+          );
+
+          let previousSessions = [];
+
+          if (previousData) {
+            try {
+              const parsed = JSON.parse(previousData);
+              if (Array.isArray(parsed.sessions)) {
+                previousSessions = parsed.sessions;
+              }
+            } catch {
+              previousSessions = [];
+            }
+          }
+
+          // Merge by start/end timestamp to avoid duplicates.
+          const sessionMap = new Map();
+
+          for (const session of previousSessions) {
+            const key = `${session.startTs ?? session.start}|${session.endTs ?? session.end}`;
+            sessionMap.set(key, session);
+          }
+
+          for (const session of incomingSessions) {
+            const key = `${session.startTs ?? session.start}|${session.endTs ?? session.end}`;
+            sessionMap.set(key, session);
+          }
+
+          const sessions = Array.from(sessionMap.values())
             .sort((a, b) => a.start.localeCompare(b.start));
 
-          chargingSessionsReceived = sessions.length;
+          chargingSessionsStored = sessions.length;
 
           await env.LEAPMOTOR_STATUS.put(
             "charging-history",
@@ -740,6 +777,7 @@ return redirect(
           status: "ok",
           message: "Vehicle data saved",
           chargingSessionsReceived,
+          chargingSessionsStored,
         }, request);
       } catch {
         return json({ error: "Invalid request" }, request, 400);
