@@ -22,7 +22,7 @@ jobs:
       - name: Install Leapmotor API client
         run: |
           python -m pip install --upgrade pip
-          pip install "git+https://github.com/markoceri/leapmotor-api.git@22593b496a99fea5b7d759611935fea63f75edd8"
+          pip install "git+https://github.com/markoceri/leapmotor-api.git@32cd07f4d54e96c550e785459a3bbce4fc761392"
 
       - name: Fetch and send vehicle data
         env:
@@ -138,7 +138,7 @@ jobs:
 
               # Ladehistorik er valgfri.
               # Fejl her må ikke forhindre den almindelige bilsynkronisering.
-              print("Fetching charging history...")
+              print("Fetching charging history using API signature v2.0...")
 
               try:
                   local_now = datetime.now(
@@ -149,12 +149,11 @@ jobs:
                   tz_offset = local_now.strftime("%z")
                   timezone_name = f"GMT{tz_offset[:3]}:{tz_offset[3:]}"
 
-                  charge_history = client.get_charging_daily_detail(
+                  charge_records = client.get_all_charging_records(
                       vehicle.vin,
                       start_time=today - timedelta(days=7),
                       end_time=today,
                       timezone=timezone_name,
-                      page_num=1,
                       page_size=50,
                   )
 
@@ -162,20 +161,40 @@ jobs:
                       {
                           "startTs": record.start_ts,
                           "endTs": record.end_ts,
-                          "start": record.start_datetime.isoformat(),
-                          "end": record.end_datetime.isoformat(),
-                          "chargeType": str(record.charge_type),
+                          "start": (
+                              record.start_datetime.isoformat()
+                              if record.start_datetime else None
+                          ),
+                          "end": (
+                              record.end_datetime.isoformat()
+                              if record.end_datetime else None
+                          ),
+                          "chargeType": (
+                              record.raw_charge_type
+                              or str(record.charge_type)
+                          ),
                           "energyKwh": record.energy_kwh,
                           "latitude": record.latitude,
                           "longitude": record.longitude,
                       }
-                      for record in charge_history.records
+                      for record in charge_records
                   ]
 
                   print(
                       "CHARGING_SESSIONS:",
                       len(payload["chargingSessions"])
                   )
+
+                  for session in payload["chargingSessions"]:
+                      print(
+                          "CHARGING_RECORD:",
+                          session["start"],
+                          session["chargeType"],
+                          session["energyKwh"],
+                          "kWh",
+                          session["latitude"],
+                          session["longitude"],
+                      )
 
               except Exception as exc:
                   print(
