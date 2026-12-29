@@ -211,6 +211,131 @@ return redirect(
       return redirect(dashboard.toString());
     }
 
+     // SONOS OAUTH: Start login
+    if (url.pathname === "/api/sonos/login" && request.method === "GET") {
+      if (
+        !env.SONOS_CLIENT_ID ||
+        !env.SONOS_CLIENT_SECRET ||
+        !env.GOOGLE_TOKENS
+      ) {
+        return json({
+          error: "Sonos OAuth is not configured",
+        }, request, 500);
+      }
+
+      const state = crypto.randomUUID();
+
+      await env.GOOGLE_TOKENS.put(
+        `sonos:oauth_state:${state}`,
+        "valid",
+        { expirationTtl: 600 }
+      );
+
+      const params = new URLSearchParams({
+        client_id: env.SONOS_CLIENT_ID,
+        response_type: "code",
+        state,
+        scope: "playback-control-all",
+        redirect_uri: SONOS_REDIRECT_URI,
+      });
+
+      return redirect(
+        `https://api.sonos.com/login/v3/oauth?${params.toString()}`
+      );
+    }
+
+    // SONOS OAUTH: Callback
+    if (
+      url.pathname === "/api/sonos/oauth/callback" &&
+      request.method === "GET"
+    ) {
+      const code = url.searchParams.get("code");
+      const state = url.searchParams.get("state");
+      const error = url.searchParams.get("error");
+
+      if (error) {
+        return new Response(
+          "Sonos login was cancelled or denied.",
+          { status: 400 }
+        );
+      }
+
+      if (!code || !state) {
+        return new Response("Missing Sonos OAuth code or state", {
+          status: 400,
+        });
+      }
+
+      const stateKey = `sonos:oauth_state:${state}`;
+      const storedState = await env.GOOGLE_TOKENS.get(stateKey);
+
+      if (!storedState) {
+        return new Response("Invalid or expired Sonos OAuth state", {
+          status: 400,
+        });
+      }
+
+      await env.GOOGLE_TOKENS.delete(stateKey);
+
+      const basicAuth = btoa(
+        `${env.SONOS_CLIENT_ID}:${env.SONOS_CLIENT_SECRET}`
+      );
+
+      const body = new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: SONOS_REDIRECT_URI,
+      });
+
+      const response = await fetch(
+        "https://api.sonos.com/login/v3/oauth/access",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Basic ${basicAuth}`,
+            "Content-Type": "application/x-www-form-urlencoded;charset=utf-8",
+          },
+          body,
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.access_token) {
+        return new Response(
+          "Sonos token exchange failed. Please try again.",
+          { status: 502 }
+        );
+      }
+
+      await env.GOOGLE_TOKENS.put(
+        "sonos:access_token",
+        data.access_token
+      );
+
+      if (data.refresh_token) {
+        await env.GOOGLE_TOKENS.put(
+          "sonos:refresh_token",
+          data.refresh_token
+        );
+      }
+
+      await env.GOOGLE_TOKENS.put(
+        "sonos:expires_at",
+        String(Date.now() + (data.expires_in || 86400) * 1000)
+      );
+
+      await env.GOOGLE_TOKENS.put(
+        "sonos:scope",
+        data.scope || "playback-control-all"
+      );
+
+      const dashboard = new URL(DASHBOARD_URL);
+      dashboard.searchParams.set("sonos", "connected");
+
+      return redirect(dashboard.toString());
+    }   
+
     // GOOGLE: Connection status
     if (url.pathname === "/api/google/status" && request.method === "GET") {
       const refreshToken = await env.GOOGLE_TOKENS.get("refresh_token");
