@@ -369,24 +369,24 @@ return redirect(
         `${env.SONOS_CLIENT_ID}:${env.SONOS_CLIENT_SECRET}`
       );
 
-      const body = new URLSearchParams({
-        grant_type: "authorization_code",
-        code,
-        redirect_uri: SONOS_REDIRECT_URI,
-      });
 
-      const response = await fetch(
-        "https://api.sonos.com/login/v3/oauth/access",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Basic ${basicAuth}`,
-            "Content-Type": "application/x-www-form-urlencoded;charset=utf-8",
-          },
-          body,
-        }
-      );
+const params = new URLSearchParams({
+  grant_type: "authorization_code",
+  code,
+  redirect_uri: SONOS_REDIRECT_URI,
+});
 
+const response = await fetch(
+  `https://api.sonos.com/login/v3/oauth/access?${params.toString()}`,
+  {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${basicAuth}`,
+      "Content-Type": "application/x-www-form-urlencoded;charset=utf-8",
+      Accept: "application/json",
+    },
+  }
+);
 
 const responseText = await response.text();
 
