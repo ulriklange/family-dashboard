@@ -935,35 +935,6 @@ if (!response.ok || !data.access_token) {
             spotifyUrl: item.external_urls?.spotify || null,
           }));
 
-        const artists = (searchData.artists?.items || []).map(item => ({
-          id: item.id,
-          name: item.name,
-          type: "artist",
-          uri: item.uri,
-          image: item.images?.[0]?.url || null,
-          spotifyUrl: item.external_urls?.spotify || null,
-        }));
-
-        const albums = (searchData.albums?.items || []).map(item => ({
-          id: item.id,
-          name: item.name,
-          type: "album",
-          uri: item.uri,
-          artist: item.artists?.map(a => a.name).join(", "),
-          image: item.images?.[0]?.url || null,
-          spotifyUrl: item.external_urls?.spotify || null,
-        }));
-
-        const playlists = (searchData.playlists?.items || []).map(item => ({
-          id: item.id,
-          name: item.name,
-          type: "playlist",
-          uri: item.uri,
-          artist: item.owner?.display_name || "Spotify",
-          image: item.images?.[0]?.url || null,
-          spotifyUrl: item.external_urls?.spotify || null,
-        }));
-
         return json({
           connected: true,
           query,
