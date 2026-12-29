@@ -919,6 +919,124 @@ if (!response.ok || !data.access_token) {
 
       return redirect(dashboard.toString());
     }
+
+    // SPOTIFY: Retrieve available Spotify Connect devices
+    if (
+      url.pathname === "/api/spotify/devices" &&
+      request.method === "GET"
+    ) {
+      try {
+        let accessToken = await env.GOOGLE_TOKENS.get(
+          "spotify:user_access_token"
+        );
+
+        const expiresAt = Number(
+          await env.GOOGLE_TOKENS.get("spotify:user_expires_at")
+        );
+
+        // Refresh the user token when expired or close to expiry.
+        if (!accessToken || Date.now() >= expiresAt - 60000) {
+          const refreshToken = await env.GOOGLE_TOKENS.get(
+            "spotify:user_refresh_token"
+          );
+
+          if (!refreshToken) {
+            return json({
+              connected: false,
+              error: "Spotify account is not connected. Please log in again.",
+            }, request, 401);
+          }
+
+          const refreshResponse = await fetch(
+            "https://accounts.spotify.com/api/token",
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Basic ${btoa(
+                  `${env.SPOTIFY_CLIENT_ID}:${env.SPOTIFY_CLIENT_SECRET}`
+                )}`,
+                "Content-Type": "application/x-www-form-urlencoded",
+              },
+              body: new URLSearchParams({
+                grant_type: "refresh_token",
+                refresh_token: refreshToken,
+              }),
+            }
+          );
+
+          const refreshData = await refreshResponse.json();
+
+          if (!refreshResponse.ok || !refreshData.access_token) {
+            return json({
+              connected: false,
+              error: "Spotify token refresh failed",
+              details: refreshData.error_description || refreshData.error || null,
+            }, request, 401);
+          }
+
+          accessToken = refreshData.access_token;
+
+          await env.GOOGLE_TOKENS.put(
+            "spotify:user_access_token",
+            accessToken
+          );
+
+          await env.GOOGLE_TOKENS.put(
+            "spotify:user_expires_at",
+            String(Date.now() + refreshData.expires_in * 1000)
+          );
+
+          if (refreshData.refresh_token) {
+            await env.GOOGLE_TOKENS.put(
+              "spotify:user_refresh_token",
+              refreshData.refresh_token
+            );
+          }
+        }
+
+        const response = await fetch(
+          "https://api.spotify.com/v1/me/player/devices",
+          {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          return json({
+            connected: false,
+            spotifyStatus: response.status,
+            error: data.error?.message || "Could not retrieve Spotify devices",
+          }, request, 502);
+        }
+
+        const devices = (data.devices || []).map(device => ({
+          id: device.id,
+          name: device.name,
+          type: device.type,
+          isActive: device.is_active,
+          isPrivateSession: device.is_private_session,
+          isRestricted: device.is_restricted,
+          volumePercent: device.volume_percent,
+        }));
+
+        return json({
+          connected: true,
+          deviceCount: devices.length,
+          devices,
+          updatedAt: new Date().toISOString(),
+        }, request);
+
+      } catch (error) {
+        return json({
+          connected: false,
+          error: String(error.message || error),
+        }, request, 502);
+      }
+    }    
     
     // SPOTIFY: Search music catalog
     if (
