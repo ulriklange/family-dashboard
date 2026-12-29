@@ -1484,3 +1484,82 @@ footer {
   color: var(--muted);
   font-size: 10px;
 }
+
+
+/* Compact Sonos layout */
+
+.sonos-heading h3 {
+  margin-bottom: 3px;
+}
+
+.sonos-summary {
+  margin: 0 0 4px;
+}
+
+.sonos-picker-toggle {
+  padding: 6px 8px;
+  margin: 2px 0 4px;
+}
+
+.sonos-room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    "top top"
+    "track track"
+    "controls volume";
+  gap: 3px 8px;
+  padding: 6px 0;
+}
+
+.sonos-room-top {
+  grid-area: top;
+}
+
+.sonos-track {
+  grid-area: track;
+  min-width: 0;
+}
+
+.sonos-track strong,
+.sonos-track small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sonos-controls {
+  grid-area: controls;
+  gap: 5px;
+  margin: 1px 0;
+}
+
+.sonos-controls button {
+  width: 27px;
+  height: 27px;
+  border-radius: 7px;
+}
+
+.sonos-volume {
+  grid-area: volume;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sonos-volume input[type="range"] {
+  width: 100%;
+}
+
+.sonos-picker {
+  padding: 7px;
+  margin-bottom: 5px;
+}
+
+.sonos-player-option {
+  padding: 5px 2px;
+}
+
+.sonos-group-button {
+  padding: 7px;
+  margin-top: 5px;
+}
