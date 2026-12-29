@@ -667,7 +667,7 @@ footer {
   height: 66px;
   flex-shrink: 0;
   border-radius: 10px;
-  background-image: url('/images/weather-illustrations-sprite.png');
+  background-image: url('/weather-illustrations-sprite.png');
   background-repeat: no-repeat;
   background-size: 300% 200%;
   background-position: 0% 0%;
