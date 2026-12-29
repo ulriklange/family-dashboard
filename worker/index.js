@@ -194,6 +194,87 @@ export default {
       }, request);
     }
 
+    // MADOVERBLIK: Retrieve the shared meal plan (read-only)
+    if (
+      url.pathname === "/api/meals" &&
+      request.method === "GET"
+    ) {
+      if (!env.MADLAGER_CODE) {
+        return json({
+          connected: false,
+          error: "MADLAGER_CODE is not configured",
+        }, request, 500);
+      }
+
+      try {
+        const response = await fetch(
+          `https://firestore.googleapis.com/v1/projects/husholdning-8b8f9/databases/(default)/documents/madlager/${encodeURIComponent(env.MADLAGER_CODE)}`
+        );
+
+        if (!response.ok) {
+          const details = await response.text();
+
+          return json({
+            connected: false,
+            httpStatus: response.status,
+            error: response.status === 403
+              ? "Firestore denied access. Check the Firestore security rules."
+              : response.status === 404
+                ? "No shared meal plan was found."
+                : "Could not retrieve the meal plan.",
+            details: details.slice(0, 500),
+          }, request, response.status === 404 ? 404 : 502);
+        }
+
+        const document = await response.json();
+
+        const decodeValue = (value) => {
+          if (!value || typeof value !== "object") return null;
+
+          if ("stringValue" in value) return value.stringValue;
+          if ("integerValue" in value) return Number(value.integerValue);
+          if ("doubleValue" in value) return value.doubleValue;
+          if ("booleanValue" in value) return value.booleanValue;
+          if ("nullValue" in value) return null;
+          if ("timestampValue" in value) return value.timestampValue;
+
+          if ("arrayValue" in value) {
+            return (value.arrayValue.values || []).map(decodeValue);
+          }
+
+          if ("mapValue" in value) {
+            return decodeFields(value.mapValue.fields || {});
+          }
+
+          return null;
+        };
+
+        const decodeFields = (fields) =>
+          Object.fromEntries(
+            Object.entries(fields).map(([key, value]) => [
+              key,
+              decodeValue(value),
+            ])
+          );
+
+        const data = decodeFields(document.fields || {});
+
+        return json({
+          connected: true,
+          plan: data.plan || null,
+          people: data.people || 2,
+          days: data.days || 5,
+          updatedAt: new Date().toISOString(),
+        }, request);
+
+      } catch (error) {
+        return json({
+          connected: false,
+          error: String(error.message || error),
+        }, request, 502);
+      }
+    }    
+
     // GOOGLE OAUTH: Start login
     if (url.pathname === "/api/google/login" && request.method === "GET") {
       if (
