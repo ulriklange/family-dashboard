@@ -1,6 +1,14 @@
 
 import { useEffect, useState } from 'react';
-import { Music, RefreshCw, Volume2, Pause, Play, Tv } from 'lucide-react';
+import {
+  Music,
+  RefreshCw,
+  Volume2,
+  Pause,
+  Play,
+  Tv,
+  SkipForward,
+} from 'lucide-react';
 
 type SonosGroup = {
   id: string;
@@ -40,6 +48,9 @@ export default function SonosCard() {
   const [data, setData] = useState<SonosData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [commandError, setCommandError] = useState('');
+  const [busyGroup, setBusyGroup] = useState<string | null>(null);
+  const [volumes, setVolumes] = useState<Record<string, number>>({});
 
   const loadSonos = async () => {
     try {
@@ -59,6 +70,54 @@ export default function SonosCard() {
       setError(true);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const sendCommand = async (
+    groupId: string,
+    action: 'play' | 'pause' | 'next' | 'volume',
+    volume?: number
+  ) => {
+    try {
+      setBusyGroup(groupId);
+      setCommandError('');
+
+      const response = await fetch(
+        'https://family-dashboard.ulrikh87.workers.dev/api/sonos/control',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            groupId,
+            action,
+            ...(action === 'volume' ? { volume } : {}),
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.sonosResponse?.globalError?.reason ||
+          result.error ||
+          `Sonos fejl (${response.status})`
+        );
+      }
+
+      if (action === 'volume' && volume !== undefined) {
+        setVolumes(old => ({ ...old, [groupId]: volume }));
+      }
+
+      await loadSonos();
+    } catch (err) {
+      setCommandError(
+        err instanceof Error ? err.message : 'Kunne ikke styre Sonos'
+      );
+    } finally {
+      setBusyGroup(null);
     }
   };
 
@@ -97,6 +156,10 @@ export default function SonosCard() {
         <p>Sonos-data er midlertidigt utilgængelige.</p>
       )}
 
+      {commandError && (
+        <p className="sonos-error">{commandError}</p>
+      )}
+
       {data && (
         <>
           <div className="sonos-summary">
@@ -111,12 +174,13 @@ export default function SonosCard() {
           {groups.map(group => {
             const metadata = group.playbackMetadata?.data;
             const track = metadata?.currentItem?.track;
-            const volume = group.groupVolume?.data?.volume;
+            const serverVolume = group.groupVolume?.data?.volume ?? 0;
+            const volume = volumes[group.id] ?? serverVolume;
             const playing =
               group.playbackState === 'PLAYBACK_STATE_PLAYING';
-
             const isTv =
               metadata?.container?.type === 'linein.homeTheater.hdmi';
+            const busy = busyGroup === group.id;
 
             return (
               <div className="sonos-room" key={group.id}>
@@ -127,11 +191,7 @@ export default function SonosCard() {
                   </div>
 
                   <span className="sonos-state">
-                    {playing ? (
-                      <><Play size={11} /> Afspiller</>
-                    ) : (
-                      <><Pause size={11} /> Pauset</>
-                    )}
+                    {playing ? 'Afspiller' : 'Pauset'}
                   </span>
                 </div>
 
@@ -160,19 +220,72 @@ export default function SonosCard() {
                   )}
                 </div>
 
+                <div className="sonos-controls">
+                  <button
+                    onClick={() =>
+                      sendCommand(
+                        group.id,
+                        playing ? 'pause' : 'play'
+                      )
+                    }
+                    disabled={busy}
+                    aria-label={playing ? 'Pause' : 'Afspil'}
+                  >
+                    {playing
+                      ? <Pause size={17} />
+                      : <Play size={17} />}
+                  </button>
+
+                  {!isTv && (
+                    <button
+                      onClick={() => sendCommand(group.id, 'next')}
+                      disabled={busy}
+                      aria-label="Næste nummer"
+                    >
+                      <SkipForward size={17} />
+                    </button>
+                  )}
+                </div>
+
                 <div className="sonos-volume">
                   <Volume2 size={13} />
-                  <div className="sonos-volume-bar">
-                    <i
-                      style={{
-                        width: `${Math.max(0, Math.min(100, volume ?? 0))}%`,
-                      }}
-                    />
-                  </div>
-                  <small>
-                    {volume ?? '–'}%
-                    {group.groupVolume?.data?.muted ? ' · Lydløs' : ''}
-                  </small>
+
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={volume}
+                    disabled={busy}
+                    aria-label={`Lydstyrke ${group.name}`}
+                    onChange={event =>
+                      setVolumes(old => ({
+                        ...old,
+                        [group.id]: Number(event.target.value),
+                      }))
+                    }
+                    onPointerUp={event =>
+                      sendCommand(
+                        group.id,
+                        'volume',
+                        Number(event.currentTarget.value)
+                      )
+                    }
+                    onKeyUp={event => {
+                      if (
+                        ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(
+                          event.key
+                        )
+                      ) {
+                        sendCommand(
+                          group.id,
+                          'volume',
+                          Number(event.currentTarget.value)
+                        );
+                      }
+                    }}
+                  />
+
+                  <small>{volume}%</small>
                 </div>
               </div>
             );
