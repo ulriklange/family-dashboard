@@ -453,16 +453,12 @@ export default function App() {
 
     climate: (
       <Card title="Indeklima" icon={<House />}>
-        <div className="metrics">
-          <div>
-            <strong>21,5°</strong>
-            <small>8 rum</small>
-          </div>
-          <div>
-            <strong>4 tændt</strong>
-            <small>af 12 lamper</small>
-          </div>
-        </div>
+<div className="metrics">
+  <div>
+    <strong>21,5°</strong>
+    <small>8 rum</small>
+  </div>
+</div>
       </Card>
     ),
 
