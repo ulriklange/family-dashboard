@@ -783,6 +783,164 @@ if (!response.ok || !data.access_token) {
       }
     }
 
+  
+    // SPOTIFY: Search music catalog
+    if (
+      url.pathname === "/api/spotify/search" &&
+      request.method === "GET"
+    ) {
+      const query = (url.searchParams.get("q") || "").trim();
+
+      if (query.length < 2 || query.length > 100) {
+        return json({
+          error: "Search query must be between 2 and 100 characters",
+        }, request, 400);
+      }
+
+      if (!env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET) {
+        return json({
+          error: "Spotify credentials are not configured",
+        }, request, 500);
+      }
+
+      try {
+        let accessToken = await env.GOOGLE_TOKENS.get(
+          "spotify:access_token"
+        );
+
+        const expiresAt = Number(
+          await env.GOOGLE_TOKENS.get("spotify:expires_at")
+        );
+
+        if (!accessToken || Date.now() >= expiresAt - 60000) {
+          const tokenResponse = await fetch(
+            "https://accounts.spotify.com/api/token",
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Basic ${btoa(
+                  `${env.SPOTIFY_CLIENT_ID}:${env.SPOTIFY_CLIENT_SECRET}`
+                )}`,
+                "Content-Type": "application/x-www-form-urlencoded",
+              },
+              body: new URLSearchParams({
+                grant_type: "client_credentials",
+              }),
+            }
+          );
+
+          const tokenData = await tokenResponse.json();
+
+          if (!tokenResponse.ok || !tokenData.access_token) {
+            throw new Error(
+              `Spotify token error (${tokenResponse.status}): ${
+                tokenData.error || "Unknown error"
+              }`
+            );
+          }
+
+          accessToken = tokenData.access_token;
+
+          await env.GOOGLE_TOKENS.put(
+            "spotify:access_token",
+            accessToken,
+            { expirationTtl: tokenData.expires_in }
+          );
+
+          await env.GOOGLE_TOKENS.put(
+            "spotify:expires_at",
+            String(Date.now() + tokenData.expires_in * 1000),
+            { expirationTtl: tokenData.expires_in }
+          );
+        }
+
+        const params = new URLSearchParams({
+          q: query,
+          type: "track,artist,album,playlist",
+          market: "DK",
+          limit: "5",
+        });
+
+        const searchResponse = await fetch(
+          `https://api.spotify.com/v1/search?${params}`,
+          {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+          }
+        );
+
+        const searchData = await searchResponse.json();
+
+        if (!searchResponse.ok) {
+          return json({
+            error: "Spotify search failed",
+            spotifyStatus: searchResponse.status,
+            details: searchData.error?.message || null,
+          }, request, 502);
+        }
+
+        const tracks = (searchData.tracks?.items || []).map(item => ({
+          id: item.id,
+          name: item.name,
+          type: "track",
+          uri: item.uri,
+          artist: item.artists?.map(a => a.name).join(", "),
+          album: item.album?.name,
+          image: item.album?.images?.[0]?.url || null,
+          durationMs: item.duration_ms,
+          spotifyUrl: item.external_urls?.spotify || null,
+        }));
+
+        const artists = (searchData.artists?.items || []).map(item => ({
+          id: item.id,
+          name: item.name,
+          type: "artist",
+          uri: item.uri,
+          image: item.images?.[0]?.url || null,
+          spotifyUrl: item.external_urls?.spotify || null,
+        }));
+
+        const albums = (searchData.albums?.items || []).map(item => ({
+          id: item.id,
+          name: item.name,
+          type: "album",
+          uri: item.uri,
+          artist: item.artists?.map(a => a.name).join(", "),
+          image: item.images?.[0]?.url || null,
+          spotifyUrl: item.external_urls?.spotify || null,
+        }));
+
+        const playlists = (searchData.playlists?.items || []).map(item => ({
+          id: item.id,
+          name: item.name,
+          type: "playlist",
+          uri: item.uri,
+          artist: item.owner?.display_name || "Spotify",
+          image: item.images?.[0]?.url || null,
+          spotifyUrl: item.external_urls?.spotify || null,
+        }));
+
+        return json({
+          connected: true,
+          query,
+          results: {
+            tracks,
+            artists,
+            albums,
+            playlists,
+          },
+        }, request);
+
+      } catch (error) {
+        return json({
+          connected: false,
+          error: String(error.message || error),
+        }, request, 502);
+      }
+    }
+  
+
     // GOOGLE: Calendar events
     if (url.pathname === "/api/google/events" && request.method === "GET") {
       try {
