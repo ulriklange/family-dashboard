@@ -211,7 +211,8 @@ return redirect(
       return redirect(dashboard.toString());
     }
 
-     // SONOS OAUTH: Start login
+
+    // SONOS OAUTH: Start login
     if (url.pathname === "/api/sonos/login" && request.method === "GET") {
       if (
         !env.SONOS_CLIENT_ID ||
@@ -225,12 +226,6 @@ return redirect(
 
       const state = crypto.randomUUID();
 
-      await env.GOOGLE_TOKENS.put(
-        `sonos:oauth_state:${state}`,
-        "valid",
-        { expirationTtl: 600 }
-      );
-
       const params = new URLSearchParams({
         client_id: env.SONOS_CLIENT_ID,
         response_type: "code",
@@ -239,9 +234,14 @@ return redirect(
         redirect_uri: SONOS_REDIRECT_URI,
       });
 
-      return redirect(
-        `https://api.sonos.com/login/v3/oauth?${params.toString()}`
-      );
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: `https://api.sonos.com/login/v3/oauth?${params.toString()}`,
+          "Set-Cookie": `sonos_oauth_state=${state}; HttpOnly; Secure; SameSite=Lax; Path=/api/sonos/oauth/callback; Max-Age=600`,
+          "Cache-Control": "no-store",
+        },
+      });
     }
 
     // SONOS OAUTH: Callback
@@ -266,16 +266,22 @@ return redirect(
         });
       }
 
-      const stateKey = `sonos:oauth_state:${state}`;
-      const storedState = await env.GOOGLE_TOKENS.get(stateKey);
+      const cookieHeader = request.headers.get("Cookie") || "";
+      const stateCookie = cookieHeader
+        .split(";")
+        .map(value => value.trim())
+        .find(value => value.startsWith("sonos_oauth_state="));
 
-      if (!storedState) {
-        return new Response("Invalid or expired Sonos OAuth state", {
-          status: 400,
-        });
+      const cookieState = stateCookie
+        ? stateCookie.substring("sonos_oauth_state=".length)
+        : null;
+
+      if (!cookieState || cookieState !== state) {
+        return new Response(
+          "Sonos OAuth state validation failed. Please start login again.",
+          { status: 400 }
+        );
       }
-
-      await env.GOOGLE_TOKENS.delete(stateKey);
 
       const basicAuth = btoa(
         `${env.SONOS_CLIENT_ID}:${env.SONOS_CLIENT_SECRET}`
@@ -333,8 +339,16 @@ return redirect(
       const dashboard = new URL(DASHBOARD_URL);
       dashboard.searchParams.set("sonos", "connected");
 
-      return redirect(dashboard.toString());
-    }   
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: dashboard.toString(),
+          "Set-Cookie": "sonos_oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/api/sonos/oauth/callback; Max-Age=0",
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+   
 
     // GOOGLE: Connection status
     if (url.pathname === "/api/google/status" && request.method === "GET") {
