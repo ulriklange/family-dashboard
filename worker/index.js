@@ -880,17 +880,60 @@ if (!response.ok || !data.access_token) {
           }, request, 502);
         }
 
-        const tracks = (searchData.tracks?.items || []).map(item => ({
-          id: item.id,
-          name: item.name,
-          type: "track",
-          uri: item.uri,
-          artist: item.artists?.map(a => a.name).join(", "),
-          album: item.album?.name,
-          image: item.album?.images?.[0]?.url || null,
-          durationMs: item.duration_ms,
-          spotifyUrl: item.external_urls?.spotify || null,
-        }));
+        const tracks = (searchData.tracks?.items || [])
+          .filter(item => item && item.id)
+          .map(item => ({
+            id: item.id,
+            name: item.name,
+            type: "track",
+            uri: item.uri,
+            artist: (item.artists || [])
+              .filter(Boolean)
+              .map(a => a.name)
+              .join(", "),
+            album: item.album?.name || null,
+            image: item.album?.images?.[0]?.url || null,
+            durationMs: item.duration_ms,
+            spotifyUrl: item.external_urls?.spotify || null,
+          }));
+
+        const artists = (searchData.artists?.items || [])
+          .filter(item => item && item.id)
+          .map(item => ({
+            id: item.id,
+            name: item.name,
+            type: "artist",
+            uri: item.uri,
+            image: item.images?.[0]?.url || null,
+            spotifyUrl: item.external_urls?.spotify || null,
+          }));
+
+        const albums = (searchData.albums?.items || [])
+          .filter(item => item && item.id)
+          .map(item => ({
+            id: item.id,
+            name: item.name,
+            type: "album",
+            uri: item.uri,
+            artist: (item.artists || [])
+              .filter(Boolean)
+              .map(a => a.name)
+              .join(", "),
+            image: item.images?.[0]?.url || null,
+            spotifyUrl: item.external_urls?.spotify || null,
+          }));
+
+        const playlists = (searchData.playlists?.items || [])
+          .filter(item => item && item.id)
+          .map(item => ({
+            id: item.id,
+            name: item.name,
+            type: "playlist",
+            uri: item.uri,
+            artist: item.owner?.display_name || "Spotify",
+            image: item.images?.[0]?.url || null,
+            spotifyUrl: item.external_urls?.spotify || null,
+          }));
 
         const artists = (searchData.artists?.items || []).map(item => ({
           id: item.id,
