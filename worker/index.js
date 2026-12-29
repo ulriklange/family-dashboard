@@ -305,7 +305,6 @@ return redirect(
       return redirect(dashboard.toString());
     }
 
-
     // SONOS OAUTH: Start login
     if (url.pathname === "/api/sonos/login" && request.method === "GET") {
       if (!env.SONOS_CLIENT_ID || !env.SONOS_CLIENT_SECRET) {
@@ -368,8 +367,6 @@ return redirect(
       const basicAuth = btoa(
         `${env.SONOS_CLIENT_ID}:${env.SONOS_CLIENT_SECRET}`
       );
-
-
 
 const params = new URLSearchParams({
   grant_type: "authorization_code",
@@ -452,6 +449,101 @@ if (!response.ok || !data.access_token) {
 
       return redirect(dashboard.toString());
     }
+
+    
+    // SONOS: Discover households, groups and players
+    if (
+      url.pathname === "/api/sonos/discover" &&
+      request.method === "GET"
+    ) {
+      try {
+        const accessToken = await env.GOOGLE_TOKENS.get(
+          "sonos:access_token"
+        );
+
+        if (!accessToken) {
+          return json({
+            connected: false,
+            error: "Sonos access token not found. Please connect Sonos again.",
+          }, request, 401);
+        }
+
+        const headers = {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: "application/json",
+        };
+
+        const householdsResponse = await fetch(
+          "https://api.ws.sonos.com/control/api/v1/households",
+          { headers }
+        );
+
+        const householdsText = await householdsResponse.text();
+        let householdsData = {};
+
+        try {
+          householdsData = JSON.parse(householdsText);
+        } catch {
+          throw new Error("Invalid response from Sonos households API");
+        }
+
+        if (!householdsResponse.ok) {
+          return json({
+            connected: false,
+            step: "households",
+            httpStatus: householdsResponse.status,
+            sonosResponse: householdsData,
+          }, request, 502);
+        }
+
+        const households = [];
+
+        for (const household of householdsData.households || []) {
+          const groupsResponse = await fetch(
+            `https://api.ws.sonos.com/control/api/v1/households/${encodeURIComponent(household.id)}/groups`,
+            { headers }
+          );
+
+          const groupsText = await groupsResponse.text();
+          let groupsData = {};
+
+          try {
+            groupsData = JSON.parse(groupsText);
+          } catch {
+            throw new Error("Invalid response from Sonos groups API");
+          }
+
+          if (!groupsResponse.ok) {
+            return json({
+              connected: false,
+              step: "groups",
+              httpStatus: groupsResponse.status,
+              sonosResponse: groupsData,
+            }, request, 502);
+          }
+
+          households.push({
+            id: household.id,
+            groups: groupsData.groups || [],
+            players: groupsData.players || [],
+          });
+        }
+
+        return json({
+          connected: true,
+          householdCount: households.length,
+          households,
+          updatedAt: new Date().toISOString(),
+        }, request);
+
+      } catch (error) {
+        return json({
+          connected: false,
+          error: String(error.message || error),
+        }, request, 502);
+      }
+    }
+
 
     // GOOGLE: Connection status
     if (url.pathname === "/api/google/status" && request.method === "GET") {
