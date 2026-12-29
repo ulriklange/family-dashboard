@@ -29,6 +29,16 @@ function weatherDescription(code: number) {
   return 'Skiftende vejr';
 }
 
+function weatherIllustration(code: number) {
+  if (code === 0) return 'sun';
+  if (code <= 2) return 'partly-cloudy';
+  if (code <= 48) return 'cloudy';
+  if (code <= 67) return 'rain';
+  if (code <= 86) return 'snow';
+  if (code >= 95) return 'storm';
+  return 'cloudy';
+}
+
 export default function WeatherCard() {
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [error, setError] = useState(false);
@@ -67,9 +77,16 @@ export default function WeatherCard() {
       {weather && (
         <>
           <div className="weather-main">
+            <div
+              className={`weather-illustration weather-illustration--${weatherIllustration(weather.current.weather_code)}`}
+              role="img"
+              aria-label={weatherDescription(weather.current.weather_code)}
+            />
+
             <strong>
               {Math.round(weather.current.temperature_2m)}°
             </strong>
+
             <span>
               {weatherDescription(weather.current.weather_code)}
             </span>
