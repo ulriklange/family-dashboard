@@ -1310,13 +1310,36 @@ const commands = {
         }, request);
 
       } catch (error) {
+        const today = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Europe/Copenhagen",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date());
+
+        const staleCacheKey = new Request(
+          `${url.origin}/__cache/electricity-prices-dk1-stale/${today}`
+        );
+
+        const stale = await caches.default.match(staleCacheKey);
+
+        if (stale) {
+          const staleData = await stale.json();
+
+          return json({
+            ...staleData,
+            connected: true,
+            stale: true,
+            warning: String(error.message || error),
+          }, request);
+        }
+
         return json({
           connected: false,
           error: String(error.message || error),
         }, request, 502);
       }
-    }
-  
+    }  
 
     // GOOGLE: Calendar events
     if (url.pathname === "/api/google/events" && request.method === "GET") {
