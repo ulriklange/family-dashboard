@@ -1408,6 +1408,10 @@ const cacheKey = new Request(
   `${url.origin}/__cache/electricity-prices-dk1/${today}`
 );
 
+const staleCacheKey = new Request(
+  `${url.origin}/__cache/electricity-prices-dk1-stale/${today}`
+);
+
 const cached = await cache.match(cacheKey);
 
 if (cached) {
