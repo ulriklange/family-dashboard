@@ -370,6 +370,7 @@ return redirect(
       );
 
 
+
 const params = new URLSearchParams({
   grant_type: "authorization_code",
   code,
@@ -377,7 +378,7 @@ const params = new URLSearchParams({
 });
 
 const response = await fetch(
-  `https://api.sonos.com/login/v3/oauth/access?${params.toString()}`,
+  "https://api.sonos.com/login/v3/oauth/access",
   {
     method: "POST",
     headers: {
@@ -385,6 +386,7 @@ const response = await fetch(
       "Content-Type": "application/x-www-form-urlencoded;charset=utf-8",
       Accept: "application/json",
     },
+    body: params.toString(),
   }
 );
 
