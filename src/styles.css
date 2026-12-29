@@ -1261,6 +1261,19 @@ footer {
 .sonos-room {
   padding: 10px 0;
   border-top: 1px solid var(--line);
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
+.sonos-track {
+  min-height: 34px;
+}
+
+.sonos-controls {
+  min-height: 34px;
+  flex-shrink: 0;
 }
 
 .sonos-room-top,
