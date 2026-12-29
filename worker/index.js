@@ -321,14 +321,14 @@ if (cached) {
         const end = endDate.toISOString().slice(0, 10);
 
         const params = new URLSearchParams({
-          start: `${monthStart}T00:00`,
+          start: `${today}T00:00`,
           end: `${end}T00:00`,
           filter: JSON.stringify({
             PriceArea: ["DK1"],
           }),
           columns: "TimeDK,TimeUTC,PriceArea,DayAheadPriceDKK",
           sort: "TimeUTC asc",
-          limit: "4000",
+          limit: "300",
         });
 
         const response = await fetch(
@@ -488,7 +488,7 @@ const result = {
     cleverPowerMarkup: 0,
   },
 
-  dateFrom: monthStart,
+  dateFrom: today,
   dateTo: end,
   count: prices.length,
   prices,
