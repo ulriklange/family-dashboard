@@ -1340,3 +1340,52 @@ footer {
   font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
+
+
+.sonos-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+
+.sonos-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.sonos-controls button:first-child {
+  background: var(--accent);
+  color: white;
+  border-color: transparent;
+}
+
+.sonos-controls button:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+
+.sonos-volume input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.sonos-volume input:disabled {
+  opacity: 0.5;
+}
+
+.sonos-error {
+  color: #e07b75;
+  font-size: 11px;
+  margin: 6px 0;
+}
