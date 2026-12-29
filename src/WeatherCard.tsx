@@ -61,7 +61,6 @@ export default function WeatherCard() {
     };
 
     loadWeather();
-
     const timer = window.setInterval(loadWeather, 15 * 60 * 1000);
 
     return () => window.clearInterval(timer);
@@ -75,7 +74,7 @@ export default function WeatherCard() {
       </h3>
 
       {weather && (
-        <>
+        <div className="weather-layout">
           <div className="weather-main">
             <div
               className={`weather-illustration weather-illustration--${weatherIllustration(weather.current.weather_code)}`}
@@ -92,31 +91,33 @@ export default function WeatherCard() {
             </span>
           </div>
 
-          <div className="weather-details">
-            <div>
-              <Thermometer size={14} />
-              <span>
-                Føles som {Math.round(weather.current.apparent_temperature)}°
-              </span>
+          <div className="weather-side">
+            <div className="weather-details">
+              <div>
+                <Thermometer size={14} />
+                <span>
+                  Føles som {Math.round(weather.current.apparent_temperature)}°
+                </span>
+              </div>
+
+              <div>
+                <Wind size={14} />
+                <span>
+                  Vind {Math.round(weather.current.wind_speed_10m)} km/t
+                </span>
+              </div>
             </div>
 
-            <div>
-              <Wind size={14} />
+            <div className="weather-range">
               <span>
-                Vind {Math.round(weather.current.wind_speed_10m)} km/t
+                Laveste {Math.round(weather.daily.temperature_2m_min[0])}°
+              </span>
+              <span>
+                Højeste {Math.round(weather.daily.temperature_2m_max[0])}°
               </span>
             </div>
           </div>
-
-          <div className="weather-range">
-            <span>
-              Laveste {Math.round(weather.daily.temperature_2m_min[0])}°
-            </span>
-            <span>
-              Højeste {Math.round(weather.daily.temperature_2m_max[0])}°
-            </span>
-          </div>
-        </>
+        </div>
       )}
 
       {!weather && !error && <p>Henter vejret…</p>}
