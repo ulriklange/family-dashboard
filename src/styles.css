@@ -1221,7 +1221,7 @@ footer {
 }
 
 .sonos-heading h3 {
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 
 .sonos-refresh {
@@ -1230,7 +1230,7 @@ footer {
   justify-content: center;
   width: 28px;
   height: 28px;
-  margin-top: -8px;
+  margin-top: -6px;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -1247,11 +1247,11 @@ footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin: 4px 0 10px;
+  margin: 2px 0 6px;
 }
 
 .sonos-summary strong {
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .sonos-summary small {
@@ -1259,21 +1259,12 @@ footer {
 }
 
 .sonos-room {
-  padding: 10px 0;
+  padding: 8px 0;
   border-top: 1px solid var(--line);
-  min-height: 150px;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
-}
-
-.sonos-track {
-  min-height: 34px;
-}
-
-.sonos-controls {
-  min-height: 34px;
-  flex-shrink: 0;
+  gap: 5px;
+  min-width: 0;
 }
 
 .sonos-room-top,
@@ -1300,10 +1291,10 @@ footer {
 
 .sonos-room-name svg {
   color: var(--accent);
+  flex-shrink: 0;
 }
 
 .sonos-state {
-  gap: 4px;
   font-size: 10px;
   color: var(--muted);
   white-space: nowrap;
@@ -1312,8 +1303,7 @@ footer {
 .sonos-track {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  margin: 7px 0;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -1324,58 +1314,31 @@ footer {
 
 .sonos-track small {
   font-size: 10px;
-  line-height: 1.4;
+  line-height: 1.3;
 }
-
-.sonos-volume {
-  gap: 7px;
-  color: var(--muted);
-}
-
-.sonos-volume-bar {
-  height: 5px;
-  flex: 1;
-  background: var(--line);
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.sonos-volume-bar i {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  border-radius: 8px;
-}
-
-.sonos-volume small {
-  min-width: 28px;
-  text-align: right;
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-}
-
 
 .sonos-controls {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 8px 0 10px;
+  gap: 7px;
+  margin: 3px 0;
 }
 
 .sonos-controls button {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--surface2);
   color: var(--text);
   cursor: pointer;
 }
 
-.sonos-controls button:first-child {
+.sonos-controls button:nth-child(2),
+.sonos-controls button:only-child {
   background: var(--accent);
   color: white;
   border-color: transparent;
@@ -1384,6 +1347,11 @@ footer {
 .sonos-controls button:disabled {
   opacity: 0.45;
   cursor: wait;
+}
+
+.sonos-volume {
+  gap: 7px;
+  color: var(--muted);
 }
 
 .sonos-volume input[type="range"] {
@@ -1395,6 +1363,13 @@ footer {
 
 .sonos-volume input:disabled {
   opacity: 0.5;
+}
+
+.sonos-volume small {
+  min-width: 28px;
+  text-align: right;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
 .sonos-error {
