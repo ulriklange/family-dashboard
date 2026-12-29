@@ -1,4 +1,3 @@
-
 const allowedOrigins = [
   "https://ulriklange.github.io",
   "https://family-dashboard-private.ulrikh87.workers.dev",
@@ -51,7 +50,6 @@ function isNumber(value) {
 function redirect(url) {
   return Response.redirect(url, 302);
 }
-
 
 function base64UrlEncode(bytes) {
   let binary = "";
@@ -226,16 +224,16 @@ export default {
         state,
       });
 
-if (url.searchParams.get("debug") === "1") {
-  return json({
-    client_id: params.get("client_id"),
-    redirect_uri: params.get("redirect_uri"),
-  }, request);
-}
+      if (url.searchParams.get("debug") === "1") {
+        return json({
+          client_id: params.get("client_id"),
+          redirect_uri: params.get("redirect_uri"),
+        }, request);
+      }
 
-return redirect(
-  `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
-);
+      return redirect(
+        `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
+      );
     }
 
     // GOOGLE OAUTH: Callback
@@ -369,59 +367,59 @@ return redirect(
         `${env.SONOS_CLIENT_ID}:${env.SONOS_CLIENT_SECRET}`
       );
 
-const params = new URLSearchParams({
-  grant_type: "authorization_code",
-  code,
-  redirect_uri: SONOS_REDIRECT_URI,
-});
+      const params = new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: SONOS_REDIRECT_URI,
+      });
 
-const response = await fetch(
-  "https://api.sonos.com/login/v3/oauth/access",
-  {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${basicAuth}`,
-      "Content-Type": "application/x-www-form-urlencoded;charset=utf-8",
-      Accept: "application/json",
-    },
-    body: params.toString(),
-  }
-);
+      const response = await fetch(
+        "https://api.sonos.com/login/v3/oauth/access",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Basic ${basicAuth}`,
+            "Content-Type": "application/x-www-form-urlencoded;charset=utf-8",
+            Accept: "application/json",
+          },
+          body: params.toString(),
+        }
+      );
 
-const responseText = await response.text();
+      const responseText = await response.text();
 
-let data = {};
+      let data = {};
 
-try {
-  data = JSON.parse(responseText);
-} catch {
-  data = {
-    error: "non_json_response",
-    error_description: responseText.slice(0, 500),
-  };
-}
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        data = {
+          error: "non_json_response",
+          error_description: responseText.slice(0, 500),
+        };
+      }
 
-if (!response.ok || !data.access_token) {
-  return new Response(
-    JSON.stringify({
-      error: "Sonos token exchange failed",
-      httpStatus: response.status,
-      sonosError: data.error || null,
-      description: data.error_description || null,
-      responseBody: responseText.slice(0, 1000),
-      redirectUri: SONOS_REDIRECT_URI,
-      codeLength: code.length,
-      responseContentType: response.headers.get("Content-Type"),
-    }, null, 2),
-    {
-      status: 502,
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        "Cache-Control": "no-store",
-      },
-    }
-  );
-}
+      if (!response.ok || !data.access_token) {
+        return new Response(
+          JSON.stringify({
+            error: "Sonos token exchange failed",
+            httpStatus: response.status,
+            sonosError: data.error || null,
+            description: data.error_description || null,
+            responseBody: responseText.slice(0, 1000),
+            redirectUri: SONOS_REDIRECT_URI,
+            codeLength: code.length,
+            responseContentType: response.headers.get("Content-Type"),
+          }, null, 2),
+          {
+            status: 502,
+            headers: {
+              "Content-Type": "application/json; charset=utf-8",
+              "Cache-Control": "no-store",
+            },
+          }
+        );
+      }
 
       await env.GOOGLE_TOKENS.put(
         "sonos:access_token",
@@ -451,7 +449,6 @@ if (!response.ok || !data.access_token) {
       return redirect(dashboard.toString());
     }
 
-    
     // SONOS: Discover households, groups and players
     if (
       url.pathname === "/api/sonos/discover" &&
@@ -544,7 +541,6 @@ if (!response.ok || !data.access_token) {
         }, request, 502);
       }
     }
-
 
     // SONOS: Retrieve playback metadata and group volume
     if (
@@ -787,9 +783,8 @@ if (!response.ok || !data.access_token) {
         }, request, 502);
       }
     }
-    
 
-      // SONOS: Control playback and group volume
+    // SONOS: Control playback and group volume
     if (
       url.pathname === "/api/sonos/control" &&
       request.method === "POST"
@@ -809,13 +804,13 @@ if (!response.ok || !data.access_token) {
           return json({ error: "Invalid group ID" }, request, 400);
         }
 
-const commands = {
-  play: "/playback/play",
-  pause: "/playback/pause",
-  previous: "/playback/skipToPreviousTrack",
-  next: "/playback/skipToNextTrack",
-  volume: "/groupVolume",
-};
+        const commands = {
+          play: "/playback/play",
+          pause: "/playback/pause",
+          previous: "/playback/skipToPreviousTrack",
+          next: "/playback/skipToNextTrack",
+          volume: "/groupVolume",
+        };
 
         if (!Object.hasOwn(commands, action)) {
           return json({ error: "Invalid Sonos action" }, request, 400);
@@ -1145,8 +1140,8 @@ const commands = {
           error: String(error.message || error),
         }, request, 502);
       }
-    }    
-    
+    }
+
     // SPOTIFY: Search music catalog
     if (
       url.pathname === "/api/spotify/search" &&
@@ -1310,36 +1305,12 @@ const commands = {
         }, request);
 
       } catch (error) {
-        const today = new Intl.DateTimeFormat("en-CA", {
-          timeZone: "Europe/Copenhagen",
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-        }).format(new Date());
-
-        const staleCacheKey = new Request(
-          `${url.origin}/__cache/electricity-prices-dk1-stale/${today}`
-        );
-
-        const stale = await caches.default.match(staleCacheKey);
-
-        if (stale) {
-          const staleData = await stale.json();
-
-          return json({
-            ...staleData,
-            connected: true,
-            stale: true,
-            warning: String(error.message || error),
-          }, request);
-        }
-
         return json({
           connected: false,
           error: String(error.message || error),
         }, request, 502);
       }
-    }  
+    }
 
     // GOOGLE: Calendar events
     if (url.pathname === "/api/google/events" && request.method === "GET") {
@@ -1403,31 +1374,8 @@ const commands = {
           events: allEvents,
           updatedAt: new Date().toISOString(),
         }, request);
+
       } catch (error) {
-        const today = new Intl.DateTimeFormat("en-CA", {
-          timeZone: "Europe/Copenhagen",
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-        }).format(new Date());
-
-        const staleCacheKey = new Request(
-          `${url.origin}/__cache/electricity-prices-dk1-stale/${today}`
-        );
-
-        const stale = await caches.default.match(staleCacheKey);
-
-        if (stale) {
-          const staleData = await stale.json();
-
-          return json({
-            ...staleData,
-            connected: true,
-            stale: true,
-            warning: String(error.message || error),
-          }, request);
-        }
-
         return json({
           connected: false,
           error: String(error.message || error),
@@ -1448,21 +1396,23 @@ const commands = {
           day: "2-digit",
         }).format(new Date());
 
-// Cache successful price data for 15 minutes
-const cache = caches.default;
-const cacheKey = new Request(
-  `${url.origin}/__cache/electricity-prices-dk1/${today}`
-);
+        // Cache successful price data for 15 minutes
+        const cache = caches.default;
 
-const staleCacheKey = new Request(
-  `${url.origin}/__cache/electricity-prices-dk1-stale/${today}`
-);
+        const cacheKey = new Request(
+          `${url.origin}/__cache/electricity-prices-dk1/${today}`
+        );
 
-const cached = await cache.match(cacheKey);
+        const staleCacheKey = new Request(
+          `${url.origin}/__cache/electricity-prices-dk1-stale/${today}`
+        );
 
-if (cached) {
-  return json(await cached.json(), request);
-}        
+        const cached = await cache.match(cacheKey);
+
+        if (cached) {
+          return json(await cached.json(), request);
+        }
+
         const monthStart = `${today.slice(0, 7)}-01`;
         const endDate = new Date(`${today}T12:00:00Z`);
         endDate.setUTCDate(endDate.getUTCDate() + 2);
@@ -1620,55 +1570,81 @@ if (cached) {
           );
         }
 
-const result = {
-  connected: true,
-  priceArea: "DK1",
-  currency: "DKK",
-  unit: "DKK/kWh",
-  source: "Energinet DayAheadPrices",
+        const result = {
+          connected: true,
+          priceArea: "DK1",
+          currency: "DKK",
+          unit: "DKK/kWh",
+          source: "Energinet DayAheadPrices",
 
-  calculation: {
-    spotPrice: "Nord Pool day-ahead price",
-    konstant: "KONSTANT Net C effective tariff",
-    energinet: "Energinet system and grid tariffs",
-    electricityTax: "Electricity tax",
-    vat: 25,
-    subscriptionsIncluded: false,
-    cleverPowerMarkup: 0,
-  },
+          calculation: {
+            spotPrice: "Nord Pool day-ahead price",
+            konstant: "KONSTANT Net C effective tariff",
+            energinet: "Energinet system and grid tariffs",
+            electricityTax: "Electricity tax",
+            vat: 25,
+            subscriptionsIncluded: false,
+            cleverPowerMarkup: 0,
+          },
 
-  dateFrom: today,
-  dateTo: end,
-  count: prices.length,
-  prices,
-  updatedAt: new Date().toISOString(),
-};
+          dateFrom: today,
+          dateTo: end,
+          count: prices.length,
+          prices,
+          updatedAt: new Date().toISOString(),
+        };
 
-// Store fresh price data for 15 minutes
-await cache.put(
-  cacheKey,
-  new Response(JSON.stringify(result), {
-    headers: {
-      "Content-Type": "application/json",
-      "Cache-Control": "public, max-age=900",
-    },
-  })
-);
+        // Store fresh price data for 15 minutes
+        await cache.put(
+          cacheKey,
+          new Response(JSON.stringify(result), {
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": "public, max-age=900",
+            },
+          })
+        );
 
-// Keep a fallback copy for 48 hours
-await cache.put(
-  staleCacheKey,
-  new Response(JSON.stringify(result), {
-    headers: {
-      "Content-Type": "application/json",
-      "Cache-Control": "public, max-age=172800",
-    },
-  })
-);
+        // Keep a fallback copy for 48 hours
+        await cache.put(
+          staleCacheKey,
+          new Response(JSON.stringify(result), {
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": "public, max-age=172800",
+            },
+          })
+        );
 
-return json(result, request);
+        return json(result, request);
 
       } catch (error) {
+        // If the live price service fails, use the last
+        // successfully stored price data for this day.
+        const today = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Europe/Copenhagen",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date());
+
+        const staleCacheKey = new Request(
+          `${url.origin}/__cache/electricity-prices-dk1-stale/${today}`
+        );
+
+        const stale = await caches.default.match(staleCacheKey);
+
+        if (stale) {
+          const staleData = await stale.json();
+
+          return json({
+            ...staleData,
+            connected: true,
+            stale: true,
+            warning: String(error.message || error),
+          }, request);
+        }
+
         return json({
           connected: false,
           error: String(error.message || error),
@@ -1676,7 +1652,6 @@ return json(result, request);
       }
     }
 
-    
     // ELOVERBLIK: Test connection and find metering points
     if (
       url.pathname === "/api/eloverblik/test" &&
@@ -1962,7 +1937,7 @@ return json(result, request);
         }, request, 502);
       }
     }
-    
+
     // LEAPMOTOR: Trigger a fresh sync through GitHub Actions
     if (
       url.pathname === "/api/leapmotor/refresh" &&
@@ -2249,7 +2224,7 @@ return json(result, request);
         sessions,
       }, request);
     }
- 
+
     // LEAPMOTOR: Return latest vehicle data
     if (url.pathname === "/api/leapmotor/status" && request.method === "GET") {
       const stored = await env.LEAPMOTOR_STATUS.get("latest");
