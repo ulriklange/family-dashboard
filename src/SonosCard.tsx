@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import {
   Music,
@@ -9,11 +8,21 @@ import {
   Tv,
   SkipBack,
   SkipForward,
+  Users,
+  Check,
+  ChevronDown,
 } from 'lucide-react';
+
+type SonosPlayer = {
+  id: string;
+  name: string;
+  icon?: string;
+};
 
 type SonosGroup = {
   id: string;
   name: string;
+  playerIds?: string[];
   playbackState: string;
   playbackMetadata?: {
     data?: {
@@ -38,11 +47,15 @@ type SonosGroup = {
   };
 };
 
+type SonosHousehold = {
+  id: string;
+  groups: SonosGroup[];
+  players?: SonosPlayer[];
+};
+
 type SonosData = {
   connected: boolean;
-  households?: {
-    groups: SonosGroup[];
-  }[];
+  households?: SonosHousehold[];
 };
 
 const API = 'https://family-dashboard.ulrikh87.workers.dev';
@@ -54,6 +67,10 @@ export default function SonosCard() {
   const [commandError, setCommandError] = useState('');
   const [busyGroup, setBusyGroup] = useState<string | null>(null);
   const [volumes, setVolumes] = useState<Record<string, number>>({});
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [selectedPlayers, setSelectedPlayers] = useState<string[]>([]);
+  const [selectionInitialized, setSelectionInitialized] = useState(false);
+  const [grouping, setGrouping] = useState(false);
 
   const loadSonos = async () => {
     try {
@@ -67,6 +84,13 @@ export default function SonosCard() {
 
       setData(result);
       setError(false);
+
+      const players = result.households?.[0]?.players ?? [];
+
+      if (!selectionInitialized && players.length > 0) {
+        setSelectedPlayers(players.map(player => player.id));
+        setSelectionInitialized(true);
+      }
     } catch {
       setError(true);
     } finally {
@@ -119,6 +143,63 @@ export default function SonosCard() {
     }
   };
 
+  const togglePlayer = (playerId: string) => {
+    setSelectedPlayers(old =>
+      old.includes(playerId)
+        ? old.filter(id => id !== playerId)
+        : [...old, playerId]
+    );
+  };
+
+  const createGroup = async () => {
+    const household = data?.households?.[0];
+
+    if (!household || selectedPlayers.length < 2) return;
+
+    try {
+      setGrouping(true);
+      setCommandError('');
+
+      const playingGroup = household.groups.find(group =>
+        group.playbackState === 'PLAYBACK_STATE_PLAYING' &&
+        group.playerIds?.some(id => selectedPlayers.includes(id))
+      );
+
+      const response = await fetch(`${API}/api/sonos/group`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          householdId: household.id,
+          playerIds: selectedPlayers,
+          ...(playingGroup
+            ? { musicContextGroupId: playingGroup.id }
+            : {}),
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.sonosResponse?.globalError?.reason ||
+          result.error ||
+          `Kunne ikke samle rummene (${response.status})`
+        );
+      }
+
+      setPickerOpen(false);
+      await loadSonos();
+    } catch (err) {
+      setCommandError(
+        err instanceof Error ? err.message : 'Kunne ikke samle rummene'
+      );
+    } finally {
+      setGrouping(false);
+    }
+  };
+
   useEffect(() => {
     loadSonos();
 
@@ -127,9 +208,9 @@ export default function SonosCard() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const groups = data?.households?.flatMap(
-    household => household.groups
-  ) ?? [];
+  const households = data?.households ?? [];
+  const groups = households.flatMap(household => household.groups);
+  const players = households[0]?.players ?? [];
 
   const playingCount = groups.filter(
     group => group.playbackState === 'PLAYBACK_STATE_PLAYING'
@@ -168,6 +249,56 @@ export default function SonosCard() {
             <strong>{groups.length} rum</strong>
             <small>{playingCount} afspiller</small>
           </div>
+
+          <button
+            className="sonos-picker-toggle"
+            onClick={() => setPickerOpen(open => !open)}
+          >
+            <Users size={15} />
+            <span>Vælg rum</span>
+            <small>{selectedPlayers.length} valgt</small>
+            <ChevronDown
+              size={15}
+              className={pickerOpen ? 'sonos-chevron-open' : ''}
+            />
+          </button>
+
+          {pickerOpen && (
+            <div className="sonos-picker">
+              <p>Vælg de rum, der skal spille sammen:</p>
+
+              {players.map(player => {
+                const checked = selectedPlayers.includes(player.id);
+
+                return (
+                  <button
+                    className="sonos-player-option"
+                    key={player.id}
+                    onClick={() => togglePlayer(player.id)}
+                    aria-pressed={checked}
+                  >
+                    <span className={`sonos-player-check ${checked ? 'selected' : ''}`}>
+                      {checked && <Check size={12} />}
+                    </span>
+                    <span>{player.name}</span>
+                  </button>
+                );
+              })}
+
+              <button
+                className="sonos-group-button"
+                onClick={createGroup}
+                disabled={selectedPlayers.length < 2 || grouping}
+              >
+                <Users size={15} />
+                {grouping ? 'Samler rum…' : 'Saml valgte rum'}
+              </button>
+
+              <small>
+                Vælg mindst to rum for at samle dem.
+              </small>
+            </div>
+          )}
 
           {groups.map(group => {
             const metadata = group.playbackMetadata?.data;
@@ -221,9 +352,7 @@ export default function SonosCard() {
                 <div className="sonos-controls">
                   {!isTv && (
                     <button
-                      onClick={() =>
-                        sendCommand(group.id, 'previous')
-                      }
+                      onClick={() => sendCommand(group.id, 'previous')}
                       disabled={busy}
                       aria-label="Forrige nummer"
                     >
