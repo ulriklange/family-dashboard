@@ -6,6 +6,7 @@ const allowedOrigins = [
 
 const DASHBOARD_URL = "https://family-dashboard-private.ulrikh87.workers.dev";
 const GOOGLE_REDIRECT_URI = "https://family-dashboard.ulrikh87.workers.dev/api/google/callback";
+const SONOS_REDIRECT_URI = "https://family-dashboard.ulrikh87.workers.dev/api/sonos/oauth/callback";
 
 const GOOGLE_CALENDARS = [
   {
