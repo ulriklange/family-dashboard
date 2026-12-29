@@ -657,6 +657,47 @@ footer {
 }
 
 
+.weather-main {
+  gap: 10px;
+  margin: 6px 0 12px;
+}
+
+.weather-illustration {
+  width: 66px;
+  height: 66px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background-image: url('/images/weather-illustrations-sprite.png');
+  background-repeat: no-repeat;
+  background-size: 300% 200%;
+  background-position: 0% 0%;
+}
+
+.weather-illustration--sun {
+  background-position: 0% 0%;
+}
+
+.weather-illustration--partly-cloudy {
+  background-position: 50% 0%;
+}
+
+.weather-illustration--cloudy {
+  background-position: 100% 0%;
+}
+
+.weather-illustration--rain {
+  background-position: 0% 100%;
+}
+
+.weather-illustration--storm {
+  background-position: 50% 100%;
+}
+
+.weather-illustration--snow {
+  background-position: 100% 100%;
+}
+
+
 /* Mere kompakt kalender */
 
 .calendar-heading h3 {
