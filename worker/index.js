@@ -401,14 +401,16 @@ try {
   };
 }
 
-if (!response.ok || !data.access_token) {
-  return new Response(
-    JSON.stringify({
-      error: "Sonos token exchange failed",
-      httpStatus: response.status,
-      sonosError: data.error || null,
-      description: data.error_description || null,
-    }, null, 2),
+{
+  error: "Sonos token exchange failed",
+  httpStatus: response.status,
+  sonosError: data.error || null,
+  description: data.error_description || null,
+  responseBody: responseText.slice(0, 1000),
+  redirectUri: SONOS_REDIRECT_URI,
+  codeLength: code.length,
+  responseContentType: response.headers.get("Content-Type"),
+}
     {
       status: 502,
       headers: {
