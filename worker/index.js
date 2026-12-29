@@ -680,6 +680,109 @@ if (!response.ok || !data.access_token) {
       }, request);
     }
 
+      // SONOS: Control playback and group volume
+    if (
+      url.pathname === "/api/sonos/control" &&
+      request.method === "POST"
+    ) {
+      if (!allowedOrigins.includes(request.headers.get("Origin"))) {
+        return json({ error: "Origin not allowed" }, request, 403);
+      }
+
+      try {
+        const body = await request.json();
+        const { groupId, action, volume } = body;
+
+        if (
+          typeof groupId !== "string" ||
+          !/^[A-Za-z0-9_:-]{1,200}$/.test(groupId)
+        ) {
+          return json({ error: "Invalid group ID" }, request, 400);
+        }
+
+        const commands = {
+          play: "/playback/play",
+          pause: "/playback/pause",
+          next: "/playback/skipToNextTrack",
+          volume: "/groupVolume",
+        };
+
+        if (!Object.hasOwn(commands, action)) {
+          return json({ error: "Invalid Sonos action" }, request, 400);
+        }
+
+        if (
+          action === "volume" &&
+          (!Number.isInteger(volume) || volume < 0 || volume > 100)
+        ) {
+          return json({ error: "Volume must be between 0 and 100" }, request, 400);
+        }
+
+        const accessToken = await env.GOOGLE_TOKENS.get(
+          "sonos:access_token"
+        );
+
+        if (!accessToken) {
+          return json({ error: "Sonos is not connected" }, request, 401);
+        }
+
+        const headers = {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: "application/json",
+        };
+
+        const options = {
+          method: "POST",
+          headers,
+        };
+
+        if (action === "volume") {
+          options.headers = {
+            ...headers,
+            "Content-Type": "application/json",
+          };
+          options.body = JSON.stringify({ volume });
+        }
+
+        const response = await fetch(
+          `https://api.ws.sonos.com/control/api/v1/groups/${encodeURIComponent(groupId)}${commands[action]}`,
+          options
+        );
+
+        const responseText = await response.text();
+        let sonosResponse = {};
+
+        try {
+          sonosResponse = responseText
+            ? JSON.parse(responseText)
+            : {};
+        } catch {
+          sonosResponse = { raw: responseText.slice(0, 500) };
+        }
+
+        if (!response.ok) {
+          return json({
+            success: false,
+            action,
+            sonosHttpStatus: response.status,
+            sonosResponse,
+          }, request, 502);
+        }
+
+        return json({
+          success: true,
+          action,
+          sonosResponse,
+        }, request);
+
+      } catch (error) {
+        return json({
+          success: false,
+          error: String(error.message || error),
+        }, request, 502);
+      }
+    }
+
     // GOOGLE: Calendar events
     if (url.pathname === "/api/google/events" && request.method === "GET") {
       try {
