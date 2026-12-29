@@ -51,6 +51,100 @@ function redirect(url) {
   return Response.redirect(url, 302);
 }
 
+
+function base64UrlEncode(bytes) {
+  let binary = "";
+
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+function base64UrlDecode(value) {
+  const normalized = value
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+
+  const padded =
+    normalized + "=".repeat((4 - normalized.length % 4) % 4);
+
+  const binary = atob(padded);
+
+  return Uint8Array.from(
+    binary,
+    character => character.charCodeAt(0)
+  );
+}
+
+async function createSonosState(secret) {
+  const payload = `${Date.now()}.${crypto.randomUUID()}`;
+
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(payload)
+  );
+
+  return (
+    base64UrlEncode(new TextEncoder().encode(payload)) +
+    "." +
+    base64UrlEncode(new Uint8Array(signature))
+  );
+}
+
+async function verifySonosState(state, secret) {
+  try {
+    const parts = state.split(".");
+
+    if (parts.length !== 2) return false;
+
+    const payload = new TextDecoder().decode(
+      base64UrlDecode(parts[0])
+    );
+
+    const timestamp = Number(payload.split(".")[0]);
+    const age = Date.now() - timestamp;
+
+    if (
+      !Number.isFinite(timestamp) ||
+      age < 0 ||
+      age > 10 * 60 * 1000
+    ) {
+      return false;
+    }
+
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
+
+    return await crypto.subtle.verify(
+      "HMAC",
+      key,
+      base64UrlDecode(parts[1]),
+      new TextEncoder().encode(payload)
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function getGoogleAccessToken(env) {
   const refreshToken = await env.GOOGLE_TOKENS.get("refresh_token");
 
@@ -214,17 +308,15 @@ return redirect(
 
     // SONOS OAUTH: Start login
     if (url.pathname === "/api/sonos/login" && request.method === "GET") {
-      if (
-        !env.SONOS_CLIENT_ID ||
-        !env.SONOS_CLIENT_SECRET ||
-        !env.GOOGLE_TOKENS
-      ) {
+      if (!env.SONOS_CLIENT_ID || !env.SONOS_CLIENT_SECRET) {
         return json({
           error: "Sonos OAuth is not configured",
         }, request, 500);
       }
 
-      const state = crypto.randomUUID();
+      const state = await createSonosState(
+        env.SONOS_CLIENT_SECRET
+      );
 
       const params = new URLSearchParams({
         client_id: env.SONOS_CLIENT_ID,
@@ -234,14 +326,9 @@ return redirect(
         redirect_uri: SONOS_REDIRECT_URI,
       });
 
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location: `https://api.sonos.com/login/v3/oauth?${params.toString()}`,
-          "Set-Cookie": `sonos_oauth_state=${state}; HttpOnly; Secure; SameSite=Lax; Path=/api/sonos/oauth/callback; Max-Age=600`,
-          "Cache-Control": "no-store",
-        },
-      });
+      return redirect(
+        `https://api.sonos.com/login/v3/oauth?${params.toString()}`
+      );
     }
 
     // SONOS OAUTH: Callback
@@ -266,19 +353,14 @@ return redirect(
         });
       }
 
-      const cookieHeader = request.headers.get("Cookie") || "";
-      const stateCookie = cookieHeader
-        .split(";")
-        .map(value => value.trim())
-        .find(value => value.startsWith("sonos_oauth_state="));
+      const validState = await verifySonosState(
+        state,
+        env.SONOS_CLIENT_SECRET
+      );
 
-      const cookieState = stateCookie
-        ? stateCookie.substring("sonos_oauth_state=".length)
-        : null;
-
-      if (!cookieState || cookieState !== state) {
+      if (!validState) {
         return new Response(
-          "Sonos OAuth state validation failed. Please start login again.",
+          "Invalid or expired Sonos OAuth state. Please start login again.",
           { status: 400 }
         );
       }
@@ -339,16 +421,8 @@ return redirect(
       const dashboard = new URL(DASHBOARD_URL);
       dashboard.searchParams.set("sonos", "connected");
 
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location: dashboard.toString(),
-          "Set-Cookie": "sonos_oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/api/sonos/oauth/callback; Max-Age=0",
-          "Cache-Control": "no-store",
-        },
-      });
+      return redirect(dashboard.toString());
     }
-   
 
     // GOOGLE: Connection status
     if (url.pathname === "/api/google/status" && request.method === "GET") {
