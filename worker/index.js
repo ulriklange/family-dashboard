@@ -387,14 +387,37 @@ return redirect(
         }
       );
 
-      const data = await response.json();
 
-      if (!response.ok || !data.access_token) {
-        return new Response(
-          "Sonos token exchange failed. Please try again.",
-          { status: 502 }
-        );
-      }
+const responseText = await response.text();
+
+let data = {};
+
+try {
+  data = JSON.parse(responseText);
+} catch {
+  data = {
+    error: "non_json_response",
+    error_description: responseText.slice(0, 500),
+  };
+}
+
+if (!response.ok || !data.access_token) {
+  return new Response(
+    JSON.stringify({
+      error: "Sonos token exchange failed",
+      httpStatus: response.status,
+      sonosError: data.error || null,
+      description: data.error_description || null,
+    }, null, 2),
+    {
+      status: 502,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    }
+  );
+}
 
       await env.GOOGLE_TOKENS.put(
         "sonos:access_token",
