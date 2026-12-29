@@ -1598,13 +1598,24 @@ const result = {
   updatedAt: new Date().toISOString(),
 };
 
-// Store result in Cloudflare cache for 15 minutes
+// Store fresh price data for 15 minutes
 await cache.put(
   cacheKey,
   new Response(JSON.stringify(result), {
     headers: {
       "Content-Type": "application/json",
       "Cache-Control": "public, max-age=900",
+    },
+  })
+);
+
+// Keep a fallback copy for 48 hours
+await cache.put(
+  staleCacheKey,
+  new Response(JSON.stringify(result), {
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "public, max-age=172800",
     },
   })
 );
