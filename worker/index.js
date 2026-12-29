@@ -7,6 +7,7 @@ const allowedOrigins = [
 const DASHBOARD_URL = "https://family-dashboard-private.ulrikh87.workers.dev";
 const GOOGLE_REDIRECT_URI = "https://family-dashboard.ulrikh87.workers.dev/api/google/callback";
 const SONOS_REDIRECT_URI = "https://family-dashboard.ulrikh87.workers.dev/api/sonos/oauth/callback";
+const SPOTIFY_REDIRECT_URI = "https://family-dashboard.ulrikh87.workers.dev/api/spotify/oauth/callback";
 
 const GOOGLE_CALENDARS = [
   {
@@ -783,7 +784,142 @@ if (!response.ok || !data.access_token) {
       }
     }
 
-  
+    // SPOTIFY OAUTH: Start user login
+    if (
+      url.pathname === "/api/spotify/login" &&
+      request.method === "GET"
+    ) {
+      if (
+        !env.SPOTIFY_CLIENT_ID ||
+        !env.SPOTIFY_CLIENT_SECRET ||
+        !env.GOOGLE_TOKENS
+      ) {
+        return json({
+          error: "Spotify OAuth is not configured",
+        }, request, 500);
+      }
+
+      const state = crypto.randomUUID();
+
+      await env.GOOGLE_TOKENS.put(
+        `spotify:oauth_state:${state}`,
+        "valid",
+        { expirationTtl: 600 }
+      );
+
+      const params = new URLSearchParams({
+        client_id: env.SPOTIFY_CLIENT_ID,
+        response_type: "code",
+        redirect_uri: SPOTIFY_REDIRECT_URI,
+        scope: "user-read-playback-state user-modify-playback-state",
+        state,
+        show_dialog: "true",
+      });
+
+      return redirect(
+        `https://accounts.spotify.com/authorize?${params.toString()}`
+      );
+    }
+
+    // SPOTIFY OAUTH: Callback
+    if (
+      url.pathname === "/api/spotify/oauth/callback" &&
+      request.method === "GET"
+    ) {
+      const code = url.searchParams.get("code");
+      const state = url.searchParams.get("state");
+      const error = url.searchParams.get("error");
+
+      if (error) {
+        return new Response(
+          "Spotify login was cancelled or denied: " + error,
+          { status: 400 }
+        );
+      }
+
+      if (!code || !state) {
+        return new Response(
+          "Missing Spotify OAuth code or state",
+          { status: 400 }
+        );
+      }
+
+      const stateKey = `spotify:oauth_state:${state}`;
+      const storedState = await env.GOOGLE_TOKENS.get(stateKey);
+
+      if (!storedState) {
+        return new Response(
+          "Invalid or expired Spotify OAuth state. Please start login again.",
+          { status: 400 }
+        );
+      }
+
+      await env.GOOGLE_TOKENS.delete(stateKey);
+
+      const tokenResponse = await fetch(
+        "https://accounts.spotify.com/api/token",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Basic ${btoa(
+              `${env.SPOTIFY_CLIENT_ID}:${env.SPOTIFY_CLIENT_SECRET}`
+            )}`,
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: new URLSearchParams({
+            grant_type: "authorization_code",
+            code,
+            redirect_uri: SPOTIFY_REDIRECT_URI,
+          }),
+        }
+      );
+
+      const tokenData = await tokenResponse.json();
+
+      if (!tokenResponse.ok || !tokenData.access_token) {
+        return new Response(
+          JSON.stringify({
+            error: "Spotify token exchange failed",
+            httpStatus: tokenResponse.status,
+            details: tokenData.error_description || tokenData.error || null,
+          }, null, 2),
+          {
+            status: 502,
+            headers: {
+              "Content-Type": "application/json; charset=utf-8",
+            },
+          }
+        );
+      }
+
+      await env.GOOGLE_TOKENS.put(
+        "spotify:user_access_token",
+        tokenData.access_token
+      );
+
+      if (tokenData.refresh_token) {
+        await env.GOOGLE_TOKENS.put(
+          "spotify:user_refresh_token",
+          tokenData.refresh_token
+        );
+      }
+
+      await env.GOOGLE_TOKENS.put(
+        "spotify:user_expires_at",
+        String(Date.now() + tokenData.expires_in * 1000)
+      );
+
+      await env.GOOGLE_TOKENS.put(
+        "spotify:user_scope",
+        tokenData.scope || ""
+      );
+
+      const dashboard = new URL(DASHBOARD_URL);
+      dashboard.searchParams.set("spotify", "connected");
+
+      return redirect(dashboard.toString());
+    }
+    
     // SPOTIFY: Search music catalog
     if (
       url.pathname === "/api/spotify/search" &&
