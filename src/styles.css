@@ -1208,3 +1208,135 @@ footer {
   color: var(--muted);
   font-size: 10px;
 }
+
+
+/* =====================================================
+   SONOS
+   ===================================================== */
+
+.sonos-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sonos-heading h3 {
+  margin-bottom: 10px;
+}
+
+.sonos-refresh {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-top: -8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.sonos-refresh:hover {
+  background: var(--surface2);
+  color: var(--accent);
+}
+
+.sonos-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 4px 0 10px;
+}
+
+.sonos-summary strong {
+  font-size: 13px;
+}
+
+.sonos-summary small {
+  font-size: 10px;
+}
+
+.sonos-room {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.sonos-room-top,
+.sonos-room-name,
+.sonos-state,
+.sonos-volume {
+  display: flex;
+  align-items: center;
+}
+
+.sonos-room-top {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sonos-room-name {
+  gap: 7px;
+  min-width: 0;
+}
+
+.sonos-room-name strong {
+  font-size: 12px;
+}
+
+.sonos-room-name svg {
+  color: var(--accent);
+}
+
+.sonos-state {
+  gap: 4px;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.sonos-track {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 7px 0;
+  min-width: 0;
+}
+
+.sonos-track strong {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.sonos-track small {
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.sonos-volume {
+  gap: 7px;
+  color: var(--muted);
+}
+
+.sonos-volume-bar {
+  height: 5px;
+  flex: 1;
+  background: var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.sonos-volume-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 8px;
+}
+
+.sonos-volume small {
+  min-width: 28px;
+  text-align: right;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
