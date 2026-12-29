@@ -701,12 +701,13 @@ if (!response.ok || !data.access_token) {
           return json({ error: "Invalid group ID" }, request, 400);
         }
 
-        const commands = {
-          play: "/playback/play",
-          pause: "/playback/pause",
-          next: "/playback/skipToNextTrack",
-          volume: "/groupVolume",
-        };
+const commands = {
+  play: "/playback/play",
+  pause: "/playback/pause",
+  previous: "/playback/skipToPreviousTrack",
+  next: "/playback/skipToNextTrack",
+  volume: "/groupVolume",
+};
 
         if (!Object.hasOwn(commands, action)) {
           return json({ error: "Invalid Sonos action" }, request, 400);
