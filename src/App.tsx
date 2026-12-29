@@ -11,12 +11,14 @@ import {
   Zap,
   ChevronDown,
   GripVertical,
+  Utensils,
 } from 'lucide-react';
 import GoogleCalendarCard from './GoogleCalendarCard';
 import WeatherCard from './WeatherCard';
 import LeapmotorCard from './LeapmotorCard';
 import EnergyCard from './EnergyCard';
 import SonosCard from './SonosCard';
+import MealsPage from './MealsPage';
 
 // =====================================================
 // 1. TYPER OG KONSTANTER
@@ -211,6 +213,7 @@ function loadInitialLayout(): string[][] {
 
 export default function App() {
   const [now, setNow] = useState(new Date());
+  const [activePage, setActivePage] = useState('Overblik');
 
   const [tasks, setTasks] = useState(() =>
     loadLocal('family-dashboard.tasks', initialTasks)
@@ -453,12 +456,12 @@ export default function App() {
 
     climate: (
       <Card title="Indeklima" icon={<House />}>
-<div className="metrics">
-  <div>
-    <strong>21,5°</strong>
-    <small>8 rum</small>
-  </div>
-</div>
+        <div className="metrics">
+          <div>
+            <strong>21,5°</strong>
+            <small>8 rum</small>
+          </div>
+        </div>
       </Card>
     ),
 
@@ -490,116 +493,136 @@ export default function App() {
       <nav>
         {[
           { label: 'Overblik', icon: <House size={15} /> },
+          { label: 'Mad', icon: <Utensils size={15} /> },
           { label: 'Energi', icon: <Zap size={15} /> },
           { label: 'Hus', icon: <House size={15} /> },
           { label: 'Bil', icon: <Car size={15} /> },
           { label: 'Musik', icon: <Music size={15} /> },
           { label: 'Husk & Gøremål', icon: <CheckSquare size={15} /> },
           { label: 'Mere', icon: null },
-        ].map((item, i) => (
-          <button className={i === 0 ? 'active' : ''} key={item.label}>
+        ].map((item) => (
+          <button
+            className={activePage === item.label ? 'active' : ''}
+            key={item.label}
+            onClick={() => {
+              setActivePage(item.label);
+              setEditing(false);
+            }}
+          >
             {item.icon}
             {item.label}
-            {i === 6 ? <ChevronDown size={12} /> : null}
+            {item.label === 'Mere' ? <ChevronDown size={12} /> : null}
           </button>
         ))}
       </nav>
 
-      <div className="welcome">
-        <div>
-          <h1>{greeting}</h1>
-          <p>
-            {date} · {remaining} ting tilbage
-          </p>
-        </div>
-
-        <button
-          className="secondary"
-          onClick={() => setEditing(!editing)}
-        >
-          <SlidersHorizontal size={14} />
-          {editing ? 'Afslut tilpasning' : 'Tilpas'}
-        </button>
-      </div>
-
-      {/* Tilpasningspanel */}
-
-      {editing && (
-        <div className="editor">
-          <b>Tilpas Overblik</b>
-
-          <p>
-            Træk kategorierne rundt mellem kolonnerne.
-            Brug håndtaget på hvert kort. Du kan også skjule
-            kategorier, du ikke ønsker at se.
-          </p>
-
-          {allCardIds.map((key) => (
-            <div className="editrow" key={key}>
-              <span>{cardTitles[key]}</span>
-              <input
-                type="checkbox"
-                checked={!hidden.includes(key)}
-                aria-label={`Vis ${cardTitles[key]}`}
-                onChange={() =>
-                  setHidden((old) =>
-                    old.includes(key)
-                      ? old.filter((x) => x !== key)
-                      : [...old, key]
-                  )
-                }
-              />
+      {activePage === 'Overblik' && (
+        <>
+          <div className="welcome">
+            <div>
+              <h1>{greeting}</h1>
+              <p>
+                {date} · {remaining} ting tilbage
+              </p>
             </div>
-          ))}
 
-          <button
-            className="secondary"
-            onClick={() => {
-              setLayout(defaultLayout.map((column) => [...column]));
-              setHidden([]);
-            }}
-          >
-            Nulstil standard
-          </button>
-        </div>
-      )}
+            <button
+              className="secondary"
+              onClick={() => setEditing(!editing)}
+            >
+              <SlidersHorizontal size={14} />
+              {editing ? 'Afslut tilpasning' : 'Tilpas'}
+            </button>
+          </div>
 
-      {/* Tre frie kolonner */}
+          {/* Tilpasningspanel */}
 
-      <div className="columns">
-        {layout.map((column, columnIndex) => (
-          <section
-            key={columnIndex}
-            data-column-index={columnIndex}
-            className="dashboard-column"
-          >
-            {column
-              .filter((key) => !hidden.includes(key))
-              .map((key) => (
-                <div
-                  key={key}
-                  data-card-id={key}
-                  className={`dashboard-card ${
-                    dragging === key ? 'is-dragging' : ''
-                  }`}
-                >
-                  {editing && (
-                    <button
-                      className="drag-handle"
-                      aria-label={`Flyt ${cardTitles[key]}`}
-                      title="Træk for at flytte"
-                      onPointerDown={(event) => startDrag(event, key)}
-                    >
-                      <GripVertical size={18} />
-                    </button>
-                  )}
+          {editing && (
+            <div className="editor">
+              <b>Tilpas Overblik</b>
 
-                  {cards[key]}
+              <p>
+                Træk kategorierne rundt mellem kolonnerne.
+                Brug håndtaget på hvert kort. Du kan også skjule
+                kategorier, du ikke ønsker at se.
+              </p>
+
+              {allCardIds.map((key) => (
+                <div className="editrow" key={key}>
+                  <span>{cardTitles[key]}</span>
+                  <input
+                    type="checkbox"
+                    checked={!hidden.includes(key)}
+                    aria-label={`Vis ${cardTitles[key]}`}
+                    onChange={() =>
+                      setHidden((old) =>
+                        old.includes(key)
+                          ? old.filter((x) => x !== key)
+                          : [...old, key]
+                      )
+                    }
+                  />
                 </div>
               ))}
-          </section>
-        ))}
-      </div>
+
+              <button
+                className="secondary"
+                onClick={() => {
+                  setLayout(defaultLayout.map((column) => [...column]));
+                  setHidden([]);
+                }}
+              >
+                Nulstil standard
+              </button>
+            </div>
+          )}
+
+          {/* Tre frie kolonner */}
+
+          <div className="columns">
+            {layout.map((column, columnIndex) => (
+              <section
+                key={columnIndex}
+                data-column-index={columnIndex}
+                className="dashboard-column"
+              >
+                {column
+                  .filter((key) => !hidden.includes(key))
+                  .map((key) => (
+                    <div
+                      key={key}
+                      data-card-id={key}
+                      className={`dashboard-card ${
+                        dragging === key ? 'is-dragging' : ''
+                      }`}
+                    >
+                      {editing && (
+                        <button
+                          className="drag-handle"
+                          aria-label={`Flyt ${cardTitles[key]}`}
+                          title="Træk for at flytte"
+                          onPointerDown={(event) => startDrag(event, key)}
+                        >
+                          <GripVertical size={18} />
+                        </button>
+                      )}
+
+                      {cards[key]}
+                    </div>
+                  ))}
+              </section>
+            ))}
+          </div>
+        </>
+      )}
+
+      {activePage === 'Mad' && <MealsPage />}
+
+      {activePage !== 'Overblik' && activePage !== 'Mad' && (
+        <div className="meals-message">
+          Denne side er endnu ikke tilgængelig.
+        </div>
+      )}
 
       <footer>
         Prototype · eksempeldata · ingen aktive integrationer
