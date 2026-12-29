@@ -7,9 +7,8 @@ import {
   Pause,
   Play,
   Tv,
+  SkipBack,
   SkipForward,
-  Search,
-  ExternalLink,
 } from 'lucide-react';
 
 type SonosGroup = {
@@ -46,25 +45,6 @@ type SonosData = {
   }[];
 };
 
-type SpotifyResult = {
-  id: string;
-  name: string;
-  type: string;
-  uri: string;
-  artist?: string;
-  album?: string | null;
-  image?: string | null;
-  durationMs?: number;
-  spotifyUrl?: string | null;
-};
-
-type SpotifyResults = {
-  tracks: SpotifyResult[];
-  artists: SpotifyResult[];
-  albums: SpotifyResult[];
-  playlists: SpotifyResult[];
-};
-
 const API = 'https://family-dashboard.ulrikh87.workers.dev';
 
 export default function SonosCard() {
@@ -74,11 +54,6 @@ export default function SonosCard() {
   const [commandError, setCommandError] = useState('');
   const [busyGroup, setBusyGroup] = useState<string | null>(null);
   const [volumes, setVolumes] = useState<Record<string, number>>({});
-
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<SpotifyResults | null>(null);
-  const [searchLoading, setSearchLoading] = useState(false);
-  const [searchError, setSearchError] = useState('');
 
   const loadSonos = async () => {
     try {
@@ -99,40 +74,9 @@ export default function SonosCard() {
     }
   };
 
-  const searchSpotify = async (event?: React.FormEvent) => {
-    event?.preventDefault();
-
-    const query = searchQuery.trim();
-    if (!query) return;
-
-    try {
-      setSearchLoading(true);
-      setSearchError('');
-      setSearchResults(null);
-
-      const response = await fetch(
-        `${API}/api/spotify/search?q=${encodeURIComponent(query)}`
-      );
-
-      const result = await response.json();
-
-      if (!response.ok || !result.connected) {
-        throw new Error(result.error || 'Spotify-søgning fejlede');
-      }
-
-      setSearchResults(result.results);
-    } catch (err) {
-      setSearchError(
-        err instanceof Error ? err.message : 'Kunne ikke søge i Spotify'
-      );
-    } finally {
-      setSearchLoading(false);
-    }
-  };
-
   const sendCommand = async (
     groupId: string,
-    action: 'play' | 'pause' | 'next' | 'volume',
+    action: 'play' | 'pause' | 'previous' | 'next' | 'volume',
     volume?: number
   ) => {
     try {
@@ -187,19 +131,9 @@ export default function SonosCard() {
     household => household.groups
   ) ?? [];
 
-  const resultSections = [
-    { title: 'Numre', items: searchResults?.tracks ?? [] },
-    { title: 'Kunstnere', items: searchResults?.artists ?? [] },
-    { title: 'Albums', items: searchResults?.albums ?? [] },
-    { title: 'Playlister', items: searchResults?.playlists ?? [] },
-  ];
-
-  const formatDuration = (ms?: number) => {
-    if (!ms) return '';
-    const minutes = Math.floor(ms / 60000);
-    const seconds = Math.floor((ms % 60000) / 1000);
-    return `${minutes}:${String(seconds).padStart(2, '0')}`;
-  };
+  const playingCount = groups.filter(
+    group => group.playbackState === 'PLAYBACK_STATE_PLAYING'
+  ).length;
 
   return (
     <article className="card sonos-card">
@@ -232,11 +166,7 @@ export default function SonosCard() {
         <>
           <div className="sonos-summary">
             <strong>{groups.length} rum</strong>
-            <small>
-              {groups.filter(g =>
-                g.playbackState === 'PLAYBACK_STATE_PLAYING'
-              ).length} afspiller
-            </small>
+            <small>{playingCount} afspiller</small>
           </div>
 
           {groups.map(group => {
@@ -289,6 +219,18 @@ export default function SonosCard() {
                 </div>
 
                 <div className="sonos-controls">
+                  {!isTv && (
+                    <button
+                      onClick={() =>
+                        sendCommand(group.id, 'previous')
+                      }
+                      disabled={busy}
+                      aria-label="Forrige nummer"
+                    >
+                      <SkipBack size={17} />
+                    </button>
+                  )}
+
                   <button
                     onClick={() =>
                       sendCommand(group.id, playing ? 'pause' : 'play')
@@ -357,85 +299,6 @@ export default function SonosCard() {
           })}
         </>
       )}
-
-      <div className="sonos-search">
-        <div className="sonos-search-heading">
-          <h3>
-            <Search size={15} />
-            Søg i Spotify
-          </h3>
-        </div>
-
-        <form className="sonos-search-form" onSubmit={searchSpotify}>
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={event => setSearchQuery(event.target.value)}
-            placeholder="Søg efter musik, kunstner eller album…"
-            aria-label="Søg i Spotify"
-          />
-
-          <button type="submit" disabled={searchLoading || !searchQuery.trim()}>
-            {searchLoading
-              ? <RefreshCw size={16} className="spinning" />
-              : <Search size={16} />}
-          </button>
-        </form>
-
-        {searchError && (
-          <p className="sonos-error">{searchError}</p>
-        )}
-
-        {searchLoading && (
-          <p className="sonos-search-status">Søger i Spotify…</p>
-        )}
-
-        {searchResults && (
-          <div className="sonos-search-results">
-            {resultSections.map(section => (
-              section.items.length > 0 && (
-                <section key={section.title}>
-                  <h4>{section.title}</h4>
-
-                  {section.items.map(item => (
-                    <a
-                      className="sonos-search-result"
-                      key={`${item.type}-${item.id}`}
-                      href={item.spotifyUrl || '#'}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {item.image ? (
-                        <img src={item.image} alt="" />
-                      ) : (
-                        <div className="sonos-search-placeholder">
-                          <Music size={18} />
-                        </div>
-                      )}
-
-                      <span className="sonos-search-info">
-                        <strong>{item.name}</strong>
-                        <small>
-                          {item.artist || item.album || item.type}
-                          {item.durationMs
-                            ? ` · ${formatDuration(item.durationMs)}`
-                            : ''}
-                        </small>
-                      </span>
-
-                      <ExternalLink size={14} />
-                    </a>
-                  ))}
-                </section>
-              )
-            ))}
-
-            {!resultSections.some(section => section.items.length > 0) && (
-              <p>Ingen resultater fundet.</p>
-            )}
-          </div>
-        )}
-      </div>
     </article>
   );
 }
