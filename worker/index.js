@@ -545,6 +545,132 @@ if (!response.ok || !data.access_token) {
     }
 
 
+    // SONOS: Retrieve playback metadata and group volume
+    if (
+      url.pathname === "/api/sonos/status" &&
+      request.method === "GET"
+    ) {
+      try {
+        const accessToken = await env.GOOGLE_TOKENS.get(
+          "sonos:access_token"
+        );
+
+        if (!accessToken) {
+          return json({
+            connected: false,
+            error: "Sonos access token not found",
+          }, request, 401);
+        }
+
+        const headers = {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: "application/json",
+        };
+
+        const parseResponse = async (response) => {
+          const text = await response.text();
+
+          try {
+            return JSON.parse(text);
+          } catch {
+            return { raw: text.slice(0, 500) };
+          }
+        };
+
+        const householdsResponse = await fetch(
+          "https://api.ws.sonos.com/control/api/v1/households",
+          { headers }
+        );
+
+        const householdsData = await parseResponse(
+          householdsResponse
+        );
+
+        if (!householdsResponse.ok) {
+          return json({
+            connected: false,
+            step: "households",
+            httpStatus: householdsResponse.status,
+            sonosResponse: householdsData,
+          }, request, 502);
+        }
+
+        const households = [];
+
+        for (const household of householdsData.households || []) {
+          const groupsResponse = await fetch(
+            `https://api.ws.sonos.com/control/api/v1/households/${encodeURIComponent(household.id)}/groups`,
+            { headers }
+          );
+
+          const groupsData = await parseResponse(groupsResponse);
+
+          if (!groupsResponse.ok) {
+            return json({
+              connected: false,
+              step: "groups",
+              httpStatus: groupsResponse.status,
+              sonosResponse: groupsData,
+            }, request, 502);
+          }
+
+          const groups = await Promise.all(
+            (groupsData.groups || []).map(async (group) => {
+              const groupId = encodeURIComponent(group.id);
+
+              const [metadataResponse, volumeResponse] =
+                await Promise.all([
+                  fetch(
+                    `https://api.ws.sonos.com/control/api/v1/groups/${groupId}/playbackMetadata`,
+                    { headers }
+                  ),
+                  fetch(
+                    `https://api.ws.sonos.com/control/api/v1/groups/${groupId}/groupVolume`,
+                    { headers }
+                  ),
+                ]);
+
+              const [metadata, volume] = await Promise.all([
+                parseResponse(metadataResponse),
+                parseResponse(volumeResponse),
+              ]);
+
+              return {
+                ...group,
+                playbackMetadata: {
+                  httpStatus: metadataResponse.status,
+                  data: metadata,
+                },
+                groupVolume: {
+                  httpStatus: volumeResponse.status,
+                  data: volume,
+                },
+              };
+            })
+          );
+
+          households.push({
+            id: household.id,
+            groups,
+            players: groupsData.players || [],
+          });
+        }
+
+        return json({
+          connected: true,
+          householdCount: households.length,
+          households,
+          updatedAt: new Date().toISOString(),
+        }, request);
+
+      } catch (error) {
+        return json({
+          connected: false,
+          error: String(error.message || error),
+        }, request, 502);
+      }
+    }
+
     // GOOGLE: Connection status
     if (url.pathname === "/api/google/status" && request.method === "GET") {
       const refreshToken = await env.GOOGLE_TOKENS.get("refresh_token");
