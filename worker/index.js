@@ -1404,13 +1404,36 @@ const commands = {
           updatedAt: new Date().toISOString(),
         }, request);
       } catch (error) {
+        const today = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Europe/Copenhagen",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date());
+
+        const staleCacheKey = new Request(
+          `${url.origin}/__cache/electricity-prices-dk1-stale/${today}`
+        );
+
+        const stale = await caches.default.match(staleCacheKey);
+
+        if (stale) {
+          const staleData = await stale.json();
+
+          return json({
+            ...staleData,
+            connected: true,
+            stale: true,
+            warning: String(error.message || error),
+          }, request);
+        }
+
         return json({
           connected: false,
           error: String(error.message || error),
-        }, request, 401);
+        }, request, 502);
       }
     }
-
 
     // ELPRIS: Retrieve hourly spot prices for DK1
     if (
