@@ -4,7 +4,7 @@ name: Leapmotor vehicle sync
 on:
   workflow_dispatch:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "17,47 * * * *"
 
 jobs:
   sync:
