@@ -16,6 +16,7 @@ import GoogleCalendarCard from './GoogleCalendarCard';
 import WeatherCard from './WeatherCard';
 import LeapmotorCard from './LeapmotorCard';
 import EnergyCard from './EnergyCard';
+import SonosCard from './SonosCard';
 
 // =====================================================
 // 1. TYPER OG KONSTANTER
@@ -448,14 +449,7 @@ export default function App() {
 
     weather: <WeatherCard />,
 
-    music: (
-      <Card title="Sonos" icon={<Music />}>
-        <div className="spread">
-          <span>Ingen afspilning</span>
-          <small>0 rum</small>
-        </div>
-      </Card>
-    ),
+    music: <SonosCard />,
 
     climate: (
       <Card title="Indeklima" icon={<House />}>
