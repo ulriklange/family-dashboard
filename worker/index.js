@@ -144,6 +144,78 @@ async function verifySonosState(state, secret) {
   }
 }
 
+
+async function getSonosAccessToken(env) {
+  let accessToken = await env.GOOGLE_TOKENS.get(
+    "sonos:access_token"
+  );
+
+  const expiresAt = Number(
+    await env.GOOGLE_TOKENS.get("sonos:expires_at")
+  );
+
+  // Refresh token 1 minut før udløb.
+  if (!accessToken || Date.now() >= expiresAt - 60000) {
+    const refreshToken = await env.GOOGLE_TOKENS.get(
+      "sonos:refresh_token"
+    );
+
+    if (!refreshToken) {
+      throw new Error("Sonos refresh token mangler. Log ind igen.");
+    }
+
+    const basicAuth = btoa(
+      `${env.SONOS_CLIENT_ID}:${env.SONOS_CLIENT_SECRET}`
+    );
+
+    const response = await fetch(
+      "https://api.sonos.com/login/v3/oauth/access",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${basicAuth}`,
+          "Content-Type": "application/x-www-form-urlencoded;charset=utf-8",
+          Accept: "application/json",
+        },
+        body: new URLSearchParams({
+          grant_type: "refresh_token",
+          refresh_token: refreshToken,
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.access_token) {
+      throw new Error(
+        `Sonos token refresh failed: ${data.error_description || data.error || response.status}`
+      );
+    }
+
+    accessToken = data.access_token;
+
+    await env.GOOGLE_TOKENS.put(
+      "sonos:access_token",
+      accessToken
+    );
+
+    if (data.refresh_token) {
+      await env.GOOGLE_TOKENS.put(
+        "sonos:refresh_token",
+        data.refresh_token
+      );
+    }
+
+    await env.GOOGLE_TOKENS.put(
+      "sonos:expires_at",
+      String(Date.now() + (data.expires_in || 86400) * 1000)
+    );
+  }
+
+  return accessToken;
+}
+
+
 async function getGoogleAccessToken(env) {
   const refreshToken = await env.GOOGLE_TOKENS.get("refresh_token");
 
