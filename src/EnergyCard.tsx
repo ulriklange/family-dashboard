@@ -224,6 +224,62 @@ const results = await Promise.allSettled([
     return () => window.clearInterval(timer);
   }, []);
 
+    // Fordel hjemmeopladning på de timer, hvor elmåleren har data.
+  const homeChargingByHour = new Map<string, number>();
+
+  for (const session of chargingData?.sessions ?? []) {
+    if (
+      session.location !== 'home' ||
+      !Number.isFinite(session.energyKwh) ||
+      session.energyKwh <= 0
+    ) {
+      continue;
+    }
+
+    const start = new Date(session.start).getTime();
+    const end = new Date(session.end).getTime();
+
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+      continue;
+    }
+
+    for (const hour of data?.hours ?? []) {
+      const hourStart = new Date(hour.timestamp).getTime();
+
+      if (!Number.isFinite(hourStart)) continue;
+
+      const hourEnd = hourStart + 60 * 60 * 1000;
+      const overlap = Math.max(
+        0,
+        Math.min(end, hourEnd) - Math.max(start, hourStart)
+      );
+
+      if (overlap <= 0) continue;
+
+      const chargingKwh =
+        session.energyKwh * (overlap / (end - start));
+
+      const key = getHourKey(hour.date, hour.hour);
+
+      homeChargingByHour.set(
+        key,
+        (homeChargingByHour.get(key) ?? 0) + chargingKwh
+      );
+    }
+  }
+
+  const getDisplayedKwh = (hour: EnergyHour) => {
+    if (includeCar) return hour.kwh;
+
+    const carKwh =
+      homeChargingByHour.get(getHourKey(hour.date, hour.hour)) ?? 0;
+
+    return Math.max(0, hour.kwh - carKwh);
+  };
+
+  const homeChargingTotal = [...homeChargingByHour.values()]
+    .reduce((sum, kwh) => sum + kwh, 0);
+  
   const today = getDanishDate();
 
   // Seneste dato med faktiske timedata.
