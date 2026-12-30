@@ -608,7 +608,6 @@ export default {
     ) {
       try {
           const accessToken = await getSonosAccessToken(env);
-        }
 
         const headers = {
           Authorization: `Bearer ${accessToken}`,
@@ -693,7 +692,6 @@ export default {
     ) {
       try {
         const accessToken = await getSonosAccessToken(env);
-        }
 
         const headers = {
           Authorization: `Bearer ${accessToken}`,
