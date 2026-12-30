@@ -255,6 +255,7 @@ export default {
       {
         method: "POST",
         headers: {
+          "User-Agent": "Family-Dashboard-Worker",
           Authorization: `Bearer ${env.GITHUB_ACTIONS_TOKEN}`,
           Accept: "application/vnd.github+json",
           "X-GitHub-Api-Version": "2022-11-28",
