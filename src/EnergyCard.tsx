@@ -39,6 +39,8 @@ type PriceData = {
 type ChargingSession = {
   start: string;
   end: string;
+  startTs: number;
+  endTs: number;
   energyKwh: number;
   location: 'home' | 'public' | 'unknown';
 };
@@ -236,8 +238,8 @@ const results = await Promise.allSettled([
       continue;
     }
 
-    const start = new Date(session.start).getTime();
-    const end = new Date(session.end).getTime();
+    const start = session.startTs;
+    const end = session.endTs;
 
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
       continue;
