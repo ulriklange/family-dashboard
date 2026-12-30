@@ -296,7 +296,7 @@ const results = await Promise.allSettled([
     : [];
 
   const latestKwh = latestHours.reduce(
-    (sum, hour) => sum + hour.kwh,
+    (sum, hour) => sum + getDisplayedKwh(hour),
     0
   );
 
@@ -310,7 +310,7 @@ const results = await Promise.allSettled([
 
   const maxKwh = Math.max(
     0.1,
-    ...latestHours.map(hour => hour.kwh)
+    ...latestHours.map(hour => getDisplayedKwh(hour))
   );
 
   // Prisopslag pr. dansk dato og time.
@@ -330,11 +330,12 @@ const results = await Promise.allSettled([
   for (const hour of data?.hours ?? []) {
     const key = getHourKey(hour.date, hour.hour);
     const price = priceMap.get(key);
+    const displayedKwh = getDisplayedKwh(hour);
 
-    if (!price) continue;
+    if (!price || displayedKwh <= 0) continue;
 
-    monthCost += hour.kwh * price.totalDkkPerKwh;
-    pricedKwh += hour.kwh;
+    monthCost += displayedKwh * price.totalDkkPerKwh;
+    pricedKwh += displayedKwh;
     pricedHours++;
   }
 
@@ -413,7 +414,9 @@ const results = await Promise.allSettled([
 </div>
           <div className="energy-summary">
             <div>
-              <strong>{formatNumber(data.totalKwh)} kWh</strong>
+              <strong>
+                 {formatNumber(Math.max(0, data.totalKwh - (includeCar ? 0 : homeChargingTotal)))} kWh
+              </strong>
               <small>Elmåler · denne måned</small>
             </div>
 
@@ -453,11 +456,12 @@ const results = await Promise.allSettled([
 
           {latestHours.length > 0 ? (
             <div className="energy-hour-chart">
-              {latestHours.map(hour => {
-                const height = Math.max(
-                  3,
-                  (hour.kwh / maxKwh) * 100
-                );
+                {latestHours.map(hour => {
+                  const displayedKwh = getDisplayedKwh(hour);
+                  const height = Math.max(
+                    3,
+                    (displayedKwh / maxKwh) * 100
+                  );
 
                 const hourLabel = hour.hour.slice(0, 2);
 
@@ -465,7 +469,7 @@ const results = await Promise.allSettled([
                   <div
                     className="energy-hour"
                     key={hour.timestamp}
-                    title={`${hourLabel}:00 – ${formatNumber(hour.kwh, 2)} kWh`}
+                    title={`${hourLabel}:00 – ${formatNumber(displayedKwh, 2)} kWh`}
                   >
                     <div className="energy-hour-bar">
                       <i style={{ height: `${height}%` }} />
