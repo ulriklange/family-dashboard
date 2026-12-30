@@ -12,6 +12,8 @@ import {
   ChevronDown,
   GripVertical,
   Utensils,
+  X,
+  Users,
 } from 'lucide-react';
 import GoogleCalendarCard from './GoogleCalendarCard';
 import WeatherCard from './WeatherCard';
@@ -441,14 +443,7 @@ export default function App() {
       </Card>
     ),
 
-    dinner: (
-      <Card title="Aftensmad" icon={<Sun />}>
-        <div className="spread">
-          <span>Dagens ret</span>
-          <small>MadOverblik</small>
-        </div>
-      </Card>
-    ),
+    dinner: <DinnerCard />,
 
     weather: <WeatherCard />,
 
@@ -652,5 +647,162 @@ function Card({
       </h3>
       {children}
     </article>
+  );
+}
+
+
+function DinnerCard() {
+  const [meal, setMeal] = useState<{
+    dag: string;
+    ret: string;
+    opskrift?: {
+      personer?: number;
+      ingredienser?: { navn: string; maengde: string }[];
+      trin?: string[];
+    };
+  } | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        const response = await fetch(
+          'https://family-dashboard.ulrikh87.workers.dev/api/meals',
+          { cache: 'no-store' }
+        );
+
+        if (!response.ok) throw new Error('Kunne ikke hente madplan');
+
+        const data = await response.json();
+
+        const today = new Intl.DateTimeFormat('da-DK', {
+          timeZone: 'Europe/Copenhagen',
+          weekday: 'long',
+        }).format(new Date()).toLowerCase();
+
+        const todayMeal = data.plan?.dage?.find(
+          (item: { dag: string }) =>
+            item.dag.toLowerCase() === today
+        );
+
+        if (active) setMeal(todayMeal ?? null);
+      } catch {
+        if (active) setMeal(null);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void load();
+
+    const timer = window.setInterval(load, 5 * 60 * 1000);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  return (
+    <>
+      <Card title="Aftensmad" icon={<Sun />}>
+        {loading ? (
+          <p>Henter dagens ret …</p>
+        ) : meal ? (
+          <button
+            onClick={() => setSelected(true)}
+            style={{
+              display: 'block',
+              width: '100%',
+              padding: '12px',
+              border: 0,
+              borderRadius: 9,
+              background: 'var(--surface2)',
+              color: 'var(--text)',
+              textAlign: 'left',
+              cursor: 'pointer',
+            }}
+          >
+            <small style={{ color: 'var(--accent)' }}>
+              <Utensils size={13} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 6 }} />
+              Dagens ret
+            </small>
+            <strong style={{ display: 'block', marginTop: 8, fontSize: 15 }}>
+              {meal.ret}
+            </strong>
+            <small style={{ display: 'block', marginTop: 8, color: 'var(--muted)' }}>
+              Tryk for at se opskriften →
+            </small>
+          </button>
+        ) : (
+          <p>Ingen ret planlagt i dag.</p>
+        )}
+      </Card>
+
+      {selected && meal && (
+        <div
+          className="recipe-overlay"
+          onClick={() => setSelected(false)}
+        >
+          <section
+            className="recipe-popup"
+            role="dialog"
+            aria-modal="true"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="recipe-header">
+              <div>
+                <small>{meal.dag}</small>
+                <h2>{meal.ret}</h2>
+              </div>
+              <button
+                className="recipe-close"
+                onClick={() => setSelected(false)}
+                aria-label="Luk opskrift"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {meal.opskrift ? (
+              <>
+                <div className="recipe-meta">
+                  <span>
+                    <Users size={15} />
+                    {meal.opskrift.personer ?? 2} personer
+                  </span>
+                </div>
+
+                <h3>Ingredienser</h3>
+                <ul className="recipe-ingredients">
+                  {(meal.opskrift.ingredienser ?? []).map((item, index) => (
+                    <li key={index}>
+                      <span>{item.navn}</span>
+                      <strong>{item.maengde}</strong>
+                    </li>
+                  ))}
+                </ul>
+
+                <h3>Sådan gør du</h3>
+                <ol className="recipe-steps">
+                  {(meal.opskrift.trin ?? []).map((step, index) => (
+                    <li key={index}>
+                      <span>{index + 1}</span>
+                      <p>{step}</p>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            ) : (
+              <p>Der er endnu ikke tilføjet en opskrift.</p>
+            )}
+          </section>
+        </div>
+      )}
+    </>
   );
 }
