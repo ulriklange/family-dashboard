@@ -247,6 +247,35 @@ async function getGoogleAccessToken(env) {
 }
 
 export default {
+  async scheduled(controller, env, ctx) {
+    console.log("Starting scheduled Leapmotor sync...");
+
+    const response = await fetch(
+      "https://api.github.com/repos/ulriklange/family-dashboard/actions/workflows/leapmotor-sync.yml/dispatches",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${env.GITHUB_ACTIONS_TOKEN}`,
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          ref: "main",
+        }),
+      }
+    );
+
+    if (!response.ok) {
+      const details = await response.text();
+      throw new Error(
+        `GitHub workflow dispatch failed: ${response.status} ${details}`
+      );
+    }
+
+    console.log("Leapmotor GitHub workflow successfully triggered.");
+  },
+  
   async fetch(request, env) {
     const url = new URL(request.url);
 
