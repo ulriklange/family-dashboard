@@ -144,7 +144,6 @@ async function verifySonosState(state, secret) {
   }
 }
 
-
 async function getSonosAccessToken(env) {
   let accessToken = await env.GOOGLE_TOKENS.get(
     "sonos:access_token"
@@ -608,8 +607,7 @@ export default {
       request.method === "GET"
     ) {
       try {
-        const accessToken = await env.GOOGLE_TOKENS.get(
-          "sonos:access_token"
+        const accessToken = await getSonosAccessToken(env);
         );
 
         if (!accessToken) {
@@ -878,9 +876,7 @@ export default {
           return json({ error: "Invalid music context group ID" }, request, 400);
         }
 
-        const accessToken = await env.GOOGLE_TOKENS.get(
-          "sonos:access_token"
-        );
+        const accessToken = await getSonosAccessToken(env);
 
         if (!accessToken) {
           return json({ error: "Sonos is not connected" }, request, 401);
@@ -976,9 +972,7 @@ export default {
           return json({ error: "Volume must be between 0 and 100" }, request, 400);
         }
 
-        const accessToken = await env.GOOGLE_TOKENS.get(
-          "sonos:access_token"
-        );
+        const accessToken = await getSonosAccessToken(env);
 
         if (!accessToken) {
           return json({ error: "Sonos is not connected" }, request, 401);
