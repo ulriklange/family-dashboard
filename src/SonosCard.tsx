@@ -300,7 +300,9 @@ export default function SonosCard() {
             </div>
           )}
 
-          {groups.map(group => {
+          {groups
+            .filter(group => group.playbackState === 'PLAYBACK_STATE_PLAYING')
+            .map(group => {
             const metadata = group.playbackMetadata?.data;
             const track = metadata?.currentItem?.track;
             const serverVolume = group.groupVolume?.data?.volume ?? 0;
@@ -426,6 +428,13 @@ export default function SonosCard() {
               </div>
             );
           })}
+          {groups.every(
+            group => group.playbackState !== 'PLAYBACK_STATE_PLAYING'
+          ) && (
+            <p className="sonos-empty">
+              Ingen højttalere afspiller lige nu.
+            </p>
+          )}
         </>
       )}
     </article>
