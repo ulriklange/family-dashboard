@@ -607,14 +607,7 @@ export default {
       request.method === "GET"
     ) {
       try {
-        const accessToken = await getSonosAccessToken(env);
-        );
-
-        if (!accessToken) {
-          return json({
-            connected: false,
-            error: "Sonos access token not found. Please connect Sonos again.",
-          }, request, 401);
+          const accessToken = await getSonosAccessToken(env);
         }
 
         const headers = {
@@ -699,15 +692,7 @@ export default {
       request.method === "GET"
     ) {
       try {
-        const accessToken = await env.GOOGLE_TOKENS.get(
-          "sonos:access_token"
-        );
-
-        if (!accessToken) {
-          return json({
-            connected: false,
-            error: "Sonos access token not found",
-          }, request, 401);
+        const accessToken = await getSonosAccessToken(env);
         }
 
         const headers = {
