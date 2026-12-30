@@ -1787,9 +1787,9 @@ const staleCacheKey = new Request(
           day: "2-digit",
         }).format(new Date());
 
-        const staleCacheKey = new Request(
-          `${url.origin}/__cache/electricity-prices-dk1-stale/${today}`
-        );
+const staleCacheKey = new Request(
+  `${url.origin}/__cache/electricity-prices-dk1-stale/${today}/v2`
+);
 
         const stale = await caches.default.match(staleCacheKey);
 
