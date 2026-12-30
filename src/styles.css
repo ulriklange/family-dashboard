@@ -1077,6 +1077,42 @@ footer {
   overflow: hidden;
 }
 
+.energy-car-toggle {
+  display: flex;
+  width: 100%;
+  padding: 3px;
+  margin: 4px 0 14px;
+  gap: 3px;
+  background: var(--surface2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.energy-car-toggle button {
+  flex: 1;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+
+.energy-car-toggle button.active {
+  background: var(--accent);
+  color: white;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+}
+
+.energy-car-toggle button:not(.active):hover {
+  color: var(--text);
+  background: rgba(128, 128, 128, 0.10);
+}
+
 .energy-heading {
   display: flex;
   align-items: center;
