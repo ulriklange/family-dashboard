@@ -1556,7 +1556,7 @@ export default {
           day: "2-digit",
         }).format(new Date());
 
-        // Cache successful price data for 1 hour
+        // Cache successful price data for 6 hours
         const cache = caches.default;
 
         const cacheKey = new Request(
@@ -1760,7 +1760,7 @@ export default {
           new Response(JSON.stringify(result), {
             headers: {
               "Content-Type": "application/json",
-              "Cache-Control": "public, max-age=3600",
+              "Cache-Control": "public, max-age=21600",
             },
           })
         );
