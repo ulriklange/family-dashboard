@@ -1332,6 +1332,16 @@ footer {
   line-height: 1;
 }
 
+.energy-price-value {
+  display: block;
+  min-height: 10px;
+  font-size: 9px !important;
+  line-height: 10px;
+  white-space: nowrap;
+  color: var(--text) !important;
+  font-weight: 600;
+}
+
 .energy-tomorrow-heading {
   margin-top: 15px;
 }
