@@ -116,18 +116,23 @@ export default function EnergyCard() {
   const [priceError, setPriceError] = useState('');
   const [updatedAt, setUpdatedAt] = useState('');
   const [chargingData, setChargingData] = useState<ChargingData | null>(null);
-  const [includeCar, setIncludeCar] = useState(true);
+  const [includeCar, setIncludeCar] = useState(() => {
+  const saved = localStorage.getItem('energy-include-car');
+  return saved === null ? true : saved === 'true';
+});
+
+  useEffect(() => {
+  localStorage.setItem('energy-include-car', String(includeCar));
+  }, [includeCar]);
 
   async function loadData() {
     setRefreshing(true);
 
-    const results = await Promise.allSettled([
-      fetch(CONSUMPTION_URL, { cache: 'no-store' }),
-      fetch(PRICES_URL, { cache: 'no-store' }),
-      fetch(CONSUMPTION_URL, { cache: 'no-store' }),
-      fetch(PRICES_URL, { cache: 'no-store' }),
-      fetch(CHARGING_URL, { cache: 'no-store' }),     
-    ]);
+const results = await Promise.allSettled([
+  fetch(CONSUMPTION_URL, { cache: 'no-store' }),
+  fetch(PRICES_URL, { cache: 'no-store' }),
+  fetch(CHARGING_URL, { cache: 'no-store' }),
+]);
 
     try {
       const consumptionResult = results[0];
@@ -214,7 +219,7 @@ export default function EnergyCard() {
 
     const timer = window.setInterval(() => {
       void loadData();
-    }, 15 * 60 * 1000);
+    }, 30 * 60 * 1000);
 
     return () => window.clearInterval(timer);
   }, []);
