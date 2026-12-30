@@ -1754,7 +1754,7 @@ export default {
           updatedAt: new Date().toISOString(),
         };
 
-        // Store fresh price data for 15 minutes
+        // Store fresh price data for 6 hours
         await cache.put(
           cacheKey,
           new Response(JSON.stringify(result), {
