@@ -340,6 +340,21 @@ const results = await Promise.allSettled([
 
       {data && (
         <>
+          <div className="energy-car-toggle">
+  <button
+    className={includeCar ? 'active' : ''}
+    onClick={() => setIncludeCar(true)}
+  >
+    Med bil
+  </button>
+
+  <button
+    className={!includeCar ? 'active' : ''}
+    onClick={() => setIncludeCar(false)}
+  >
+    Uden bil
+  </button>
+</div>
           <div className="energy-summary">
             <div>
               <strong>{formatNumber(data.totalKwh)} kWh</strong>
