@@ -611,13 +611,17 @@ export default function App() {
         </>
       )}
 
-      {activePage === 'Mad' && <MealsPage />}
+{activePage === 'Mad' && <MealsPage />}
 
-      {activePage !== 'Overblik' && activePage !== 'Mad' && (
-        <div className="meals-message">
-          Denne side er endnu ikke tilgængelig.
-        </div>
-      )}
+{activePage === 'Musik' && <SonosCard />}
+
+{activePage !== 'Overblik' &&
+  activePage !== 'Mad' &&
+  activePage !== 'Musik' && (
+    <div className="meals-message">
+      Denne side er endnu ikke tilgængelig.
+    </div>
+  )}
 
       <footer>
         Prototype · eksempeldata · ingen aktive integrationer
