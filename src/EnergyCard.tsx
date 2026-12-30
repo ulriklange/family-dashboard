@@ -36,11 +36,23 @@ type PriceData = {
   updatedAt: string;
 };
 
+type ChargingSession = {
+  start: string;
+  end: string;
+  energyKwh: number;
+  location: 'home' | 'public' | 'unknown';
+};
+
+type ChargingData = {
+  sessions: ChargingSession[];
+};
+
 const BASE_URL =
   'https://family-dashboard.ulrikh87.workers.dev';
 
 const CONSUMPTION_URL = `${BASE_URL}/api/eloverblik/consumption`;
 const PRICES_URL = `${BASE_URL}/api/electricity/prices`;
+const CHARGING_URL = `${BASE_URL}/api/leapmotor/charging-history`;
 
 function formatNumber(value: number, decimals = 1) {
   return new Intl.NumberFormat('da-DK', {
@@ -103,6 +115,8 @@ export default function EnergyCard() {
   const [error, setError] = useState('');
   const [priceError, setPriceError] = useState('');
   const [updatedAt, setUpdatedAt] = useState('');
+  const [chargingData, setChargingData] = useState<ChargingData | null>(null);
+  const [includeCar, setIncludeCar] = useState(true);
 
   async function loadData() {
     setRefreshing(true);
@@ -110,6 +124,9 @@ export default function EnergyCard() {
     const results = await Promise.allSettled([
       fetch(CONSUMPTION_URL, { cache: 'no-store' }),
       fetch(PRICES_URL, { cache: 'no-store' }),
+      fetch(CONSUMPTION_URL, { cache: 'no-store' }),
+      fetch(PRICES_URL, { cache: 'no-store' }),
+      fetch(CHARGING_URL, { cache: 'no-store' }),     
     ]);
 
     try {
@@ -169,6 +186,23 @@ export default function EnergyCard() {
           : 'Ukendt fejl ved hentning af elpriser'
       );
     }
+
+    try {
+  const chargingResult = results[2];
+
+  if (chargingResult.status === 'fulfilled') {
+    const response = chargingResult.value;
+
+    if (!response.ok) {
+      throw new Error('Ladehistorikken kunne ikke hentes');
+    }
+
+    const result = await response.json() as ChargingData;
+    setChargingData(result);
+  }
+} catch (err) {
+  console.error('Fejl ved hentning af ladehistorik:', err);
+}
 
     setUpdatedAt(new Date().toISOString());
     setLoading(false);
