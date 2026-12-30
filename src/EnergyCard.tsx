@@ -518,6 +518,9 @@ const results = await Promise.allSettled([
                   key={price.hour}
                   title={`${hourLabel}:00 – ${formatNumber(price.totalOrePerKwh, 1)} øre/kWh`}
                 >
+                  <small className="energy-price-value">
+                    {formatNumber(price.totalOrePerKwh, 0)}
+                  </small>
                   <div className="energy-price-bar">
                     <i
                       style={{
@@ -548,16 +551,38 @@ const results = await Promise.allSettled([
             </div>
 
             <div className="energy-price-chart">
-              {tomorrowPrices.map(price => {
-                const hourLabel = price.hour.slice(11, 13);
-                const tomorrowMax = Math.max(
-                  0.1,
-                  ...tomorrowPrices.map(item => item.totalOrePerKwh)
-                );
-                const height = Math.max(
-                  3,
-                  (price.totalOrePerKwh / tomorrowMax) * 100
-                );
+  {tomorrowPrices.map(price => {
+    const hourLabel = price.hour.slice(11, 13);
+    const tomorrowMax = Math.max(
+      0.1,
+      ...tomorrowPrices.map(item => item.totalOrePerKwh)
+    );
+    const height = Math.max(
+      3,
+      (price.totalOrePerKwh / tomorrowMax) * 100
+    );
+
+    return (
+      <div
+        className="energy-price-hour"
+        key={price.hour}
+        title={`${hourLabel}:00 – ${formatNumber(price.totalOrePerKwh, 1)} øre/kWh`}
+      >
+        <small className="energy-price-value">
+          {formatNumber(price.totalOrePerKwh, 0)}
+        </small>
+
+        <div className="energy-price-bar">
+          <i style={{ height: `${height}%` }} />
+        </div>
+
+        {Number(hourLabel) % 3 === 0 && (
+          <small>{hourLabel}</small>
+        )}
+      </div>
+    );
+  })}
+</div>
 
                 return (
                   <div
