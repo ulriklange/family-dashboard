@@ -1559,14 +1559,13 @@ export default {
         // Cache successful price data for 6 hours
         const cache = caches.default;
 
-        const cacheKey = new Request(
-          `${url.origin}/__cache/electricity-prices-dk1/${today}`
-        );
+const cacheKey = new Request(
+  `${url.origin}/__cache/electricity-prices-dk1/${today}/v2`
+);
 
-        const staleCacheKey = new Request(
-          `${url.origin}/__cache/electricity-prices-dk1-stale/${today}`
-        );
-
+const staleCacheKey = new Request(
+  `${url.origin}/__cache/electricity-prices-dk1-stale/${today}/v2`
+);
         const cached = await cache.match(cacheKey);
 
         if (cached) {
@@ -1580,14 +1579,14 @@ export default {
         const end = endDate.toISOString().slice(0, 10);
 
         const params = new URLSearchParams({
-          start: `${today}T00:00`,
+          start: `${monthStart}T00:00`,
           end: `${end}T00:00`,
           filter: JSON.stringify({
             PriceArea: ["DK1"],
           }),
           columns: "TimeDK,TimeUTC,PriceArea,DayAheadPriceDKK",
           sort: "TimeUTC asc",
-          limit: "300",
+          limit: "0",
         });
 
         const response = await fetch(
@@ -1747,7 +1746,7 @@ export default {
             cleverPowerMarkup: 0,
           },
 
-          dateFrom: today,
+          dateFrom: monthStart,
           dateTo: end,
           count: prices.length,
           prices,
