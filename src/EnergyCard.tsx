@@ -500,7 +500,7 @@ const results = await Promise.allSettled([
             <Zap size={13} />
             Elpris · i dag
           </span>
-          <small>DK1 · øre/kWh</small>
+          <small>DK1 · kr./kWh</small>
         </div>
 
         {visiblePrices.length > 0 ? (
@@ -519,7 +519,7 @@ const results = await Promise.allSettled([
                   title={`${hourLabel}:00 – ${formatNumber(price.totalOrePerKwh, 1)} øre/kWh`}
                 >
                   <small className="energy-price-value">
-                    {formatNumber(price.totalOrePerKwh, 0)}
+                    {formatNumber(price.totalDkkPerKwh, 2)}
                   </small>
                   <div className="energy-price-bar">
                     <i
@@ -567,7 +567,7 @@ const results = await Promise.allSettled([
                     title={`${hourLabel}:00 – ${formatNumber(price.totalOrePerKwh, 1)} øre/kWh`}
                   >
                     <small className="energy-price-value">
-                      {formatNumber(price.totalOrePerKwh, 0)}
+                      {formatNumber(price.totalDkkPerKwh, 2)}
                     </small>
 
                     <div className="energy-price-bar">
